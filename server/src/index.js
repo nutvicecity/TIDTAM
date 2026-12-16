@@ -14,8 +14,6 @@
 //
 // Routes
 //   GET  /i/:token            install page for the invite
-//   GET  /w/:token            Windows installer (private link, same token)
-//   GET  /i/:token/win        Windows installer through a live invite
 //   GET  /b/:token            barber APK (private link, token = cfg.barber_dl)
 //   GET  /i/:token/apk        guest APK (only through a live invite, max 10 completed downloads)
 //   POST /api/activate        { t, device, model } -> signed license (binds the invite to one device)
@@ -73,7 +71,7 @@ async function isAdmin(req, env) {
   return sameSecret(req.headers.get("x-admin-key"), (await cfg(env)).admin_key);
 }
 
-const FLAVORS = ["guest", "admin", "barber", "win", "personal", "finder", "fbdl", "gps"];
+const FLAVORS = ["guest", "admin", "barber", "personal", "finder", "fbdl", "gps"];
 const apkMeta = async (env, flavor) => JSON.parse((await env.KV.get(`apk:${flavor}:meta`)) || "null");
 
 let signKey = null;
@@ -107,13 +105,11 @@ export default {
     try {
       let m;
       if ((m = path.match(/^\/b\/([A-Za-z0-9]{16,64})\/?$/)) && req.method === "GET") return barberDownload(env, ctx, m[1]);
-      if ((m = path.match(/^\/w\/([A-Za-z0-9]{16,64})\/?$/)) && req.method === "GET") return barberDownload(env, ctx, m[1], "win");
       if ((m = path.match(/^\/p\/([A-Za-z0-9]{16,64})\/?$/)) && req.method === "GET") return barberDownload(env, ctx, m[1], "personal");
       if ((m = path.match(/^\/q\/([A-Za-z0-9]{16,64})\/?$/)) && req.method === "GET") return barberDownload(env, ctx, m[1], "fbdl");
       if ((m = path.match(/^\/g\/([A-Za-z0-9]{16,64})\/?$/)) && req.method === "GET") return barberDownload(env, ctx, m[1], "gps");
       if (path === "/gps" || path.startsWith("/gps/")) { const r = gpsAsset(path); if (r) return r; }
       if (path.startsWith("/api/gps/") && req.method === "POST") return gpsApi(req, env, path, { cfg, json, sameSecret, randomToken, sha256b64u, now });
-      if ((m = path.match(/^\/i\/([A-Za-z0-9]{6,32})\/win$/)) && req.method === "GET") return apk(env, ctx, m[1], "win");
       if ((m = path.match(/^\/i\/([A-Za-z0-9]{6,32})\/apk$/)) && req.method === "GET") return apk(env, ctx, m[1]);
       if ((m = path.match(/^\/i\/([A-Za-z0-9]{6,32})\/?$/)) && req.method === "GET") return page(env, m[1], url.origin);
       if ((m = path.match(/^\/a\/([A-Za-z0-9]{6,32})\/?$/)) && req.method === "GET") return addonPage(env, m[1]);
@@ -479,7 +475,7 @@ async function apk(env, ctx, token, flavor = "guest") {
   // dropped transfers (100 MB over mobile data) don't use up the allowance.
   return streamApk(env, ctx, flavor, meta, () =>
     env.DB.prepare("UPDATE invites SET downloads = downloads + 1 WHERE token = ?").bind(token).run(),
-    flavor === "win" ? "DownloadDer-Setup.exe" : "DownloadDer.apk");
+    "DownloadDer.apk");
 }
 
 /** Private download link for the barber app: /b/<barber_dl from cfg>. Rotate by deleting barber_dl from cfg and redeploying. */
@@ -488,7 +484,7 @@ async function barberDownload(env, ctx, token, flavor = "barber") {
   if (!c.barber_dl || !sameSecret(token, c.barber_dl)) return new Response("ลิงก์ใช้ไม่ได้", { status: 404 });
   const meta = await apkMeta(env, flavor);
   if (!meta) return new Response("ยังไม่มีไฟล์ติดตั้ง", { status: 503 });
-  return streamApk(env, ctx, flavor, meta, null, flavor === "win" ? "DownloadDer-Setup.exe" : flavor === "personal" ? "DownloadDer-Personal.apk" : flavor === "finder" ? "DownloadDer-Finder.apk" : flavor === "fbdl" ? "DownloadDer-FB.apk" : flavor === "gps" ? "PikatDoe.apk" : "DownloadDer-Barber.apk");
+  return streamApk(env, ctx, flavor, meta, null, flavor === "personal" ? "DownloadDer-Personal.apk" : flavor === "finder" ? "DownloadDer-Finder.apk" : flavor === "fbdl" ? "DownloadDer-FB.apk" : flavor === "gps" ? "PikatDoe.apk" : "DownloadDer-Barber.apk");
 }
 
 /** Streams the chunks back-to-back (piped streams don't count against CPU time). */
@@ -925,7 +921,7 @@ async function updateApk(req, env, ctx, flavor) {
   if (!ok) return json({ error: "unauthorized" }, 401);
   const meta = await apkMeta(env, flavor);
   if (!meta) return json({ error: "none" }, 404);
-  return streamApk(env, ctx, flavor, meta, null, flavor === "win" ? "DownloadDer-Setup.exe" : "DownloadDer.apk");
+  return streamApk(env, ctx, flavor, meta, null, "DownloadDer.apk");
 }
 
 function page(env, token, origin) {
@@ -945,10 +941,6 @@ function page(env, token, origin) {
           <b>เปิดใช้งาน</b><p>ติดตั้งเสร็จแล้วกดปุ่มนี้ แอปจะเปิดและผูกกับเครื่องนี้ (ลิงก์นี้ใช้ได้กับเครื่องเดียว)</p>
           <a class="btn glass" href="${intent}">เปิดใช้งาน</a>
           <p class="dim">หรือเปิดแอปแล้วพิมพ์รหัส <code>${token}</code></p>
-        </div></div>
-        <div class="step"><span class="n">PC</span><div>
-          <b>ใช้บนคอมพิวเตอร์ (Windows)</b><p>ดาวน์โหลดตัวติดตั้ง ติดตั้ง แล้วเปิดโปรแกรม วางลิงก์นี้หรือพิมพ์รหัส <code>${token}</code> (ลิงก์ใช้ได้กับเครื่องเดียว ถ้าจะใช้ทั้งมือถือและคอมพิวเตอร์ ขอลิงก์แยกกัน)</p>
-          ${left > 0 ? `<a class="btn glass" href="/i/${token}/win">ดาวน์โหลดสำหรับ Windows</a>` : ``}
         </div></div>
         <p class="dim">ลิงก์หมดอายุ ${new Date(inv.expires).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>`;
     } else {

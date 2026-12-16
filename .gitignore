@@ -6,9 +6,3 @@ local.properties
 .DS_Store
 captures/
 
-# desktop (Electron) app: icons live in desktop/build, everything generated is ignored
-!desktop/build/
-desktop/node_modules/
-desktop/bin/
-desktop/dist/
-desktop/config.json
