@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     private lateinit var tagsBox: LinearLayout
     private lateinit var tripsBox: LinearLayout
     private lateinit var watchBtn: Button
+    private lateinit var findBtn: Button
     private lateinit var fencesBox: LinearLayout
     private lateinit var eventsBox: LinearLayout
     private val ui = Handler(Looper.getMainLooper())
@@ -111,6 +112,14 @@ class MainActivity : Activity() {
         recBtn = btn("▶  เริ่มบันทึกเส้นทาง") { toggleRecord() }
         root.addView(recBtn, lp())
 
+        root.addView(label("ตามหาเครื่อง"))
+        findBtn = btn("🔎  เปิดระบบตามหาเครื่อง") { toggleFind() }
+        root.addView(findBtn)
+        root.addView(TextView(this).apply {
+            text = "เครื่องนี้จะส่งตำแหน่งล่าสุดและแบตเตอรี่ทุก ~2 นาที ดูและสั่งให้ส่งเสียงเรียกได้จากเว็บ (แท็บ “เครื่อง”) ขณะเปิดจะมีแจ้งเตือนค้างไว้เสมอ"
+            setTextColor(mut); textSize = 12f; setPadding(4.dp, 6.dp, 4.dp, 0)
+        })
+
         root.addView(label("พื้นที่ (Geofence)"))
         watchBtn = btn("🛡  เริ่มเฝ้าพื้นที่") { toggleWatch() }
         root.addView(watchBtn)
@@ -151,7 +160,10 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val rec = TrackService.recording
-        val watching = TrackService.running && !rec
+        val finding = TrackService.finding
+        val watching = TrackService.running && !rec && !finding
+        findBtn.text = if (finding) "■  ปิดระบบตามหาเครื่อง" else "🔎  เปิดระบบตามหาเครื่อง"
+        findBtn.background = rounded(if (finding) Color.parseColor("#7F1D1D") else Color.parseColor("#17302A"), 12, if (finding) Color.parseColor("#EF4444") else line)
         watchBtn.text = if (watching) "■  หยุดเฝ้าพื้นที่" else "🛡  เริ่มเฝ้าพื้นที่"
         watchBtn.background = rounded(if (watching) Color.parseColor("#7F1D1D") else Color.parseColor("#17302A"), 12, if (watching) Color.parseColor("#EF4444") else line)
         recBtn.text = if (rec) "■  หยุดบันทึกเส้นทาง" else "▶  เริ่มบันทึกเส้นทาง"
@@ -159,6 +171,7 @@ class MainActivity : Activity() {
         val active = prefs().getString("active_trip", null)?.let { db.trip(it) }
         val unsynced = db.tagsToSync().size + db.tripsToSync().size + db.fencesToSync().size + db.eventsToSync().size
         status.text = (if (rec && active != null) "🔴 กำลังบันทึก: ${active.name}\n${fmtDist(active.distance)} · ${active.points} จุด\n" else "⚪ ไม่ได้บันทึกเส้นทาง\n") +
+            (if (finding) "🔎 ตามหาเครื่องเปิดอยู่" + FindClient.lastPing(this).let { if (it > 0) " · ส่งล่าสุด " + fmtTime(it) else "" } + "\n" else "") +
             (if (watching) "🛡 กำลังเฝ้าพื้นที่\n" else if (rec) "🛡 เฝ้าพื้นที่ไปพร้อมการบันทึก\n" else "") +
             (if (unsynced == 0) "☁ ซิงค์ครบแล้ว" else "☁ รอซิงค์ $unsynced รายการ") +
             (if (Geo.hasFix(this)) "" else "\n⚠ ยังไม่ได้อนุญาตตำแหน่ง")
@@ -266,9 +279,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun toggleFind() {
+        if (TrackService.finding) { TrackService.stop(this); toast("กำลังปิด…"); ui.postDelayed({ refresh() }, 800); return }
+        if (TrackService.running) { toast("หยุดการบันทึกหรือเฝ้าพื้นที่ก่อน แล้วค่อยเปิดระบบตามหาเครื่อง"); return }
+        needLocation {
+            AlertDialog.Builder(this).setTitle("เปิดระบบตามหาเครื่อง")
+                .setMessage("เครื่องนี้จะ:\n• ส่งตำแหน่งล่าสุดและแบตเตอรี่ไปที่เซิร์ฟเวอร์ของคุณทุก ~2 นาที\n• ส่งเสียงดังเมื่อเจ้าของกด “ส่งเสียงเรียก” บนเว็บ\n• เฝ้าพื้นที่ (geofence) ให้ด้วย\n\nมีแจ้งเตือนค้างไว้ตลอด กด “ปิดระบบ” ได้ทุกเมื่อ ไม่เริ่มเองหลังรีบูต ใช้กับเครื่องของตัวเองหรือเครื่องที่เจ้าของยินยอมเท่านั้น")
+                .setPositiveButton("เปิด") { _, _ -> TrackService.find(this); ui.postDelayed({ refresh() }, 800) }
+                .setNegativeButton("ยกเลิก", null).show()
+        }
+    }
+
     // ---------- geofences ----------
     private fun toggleWatch() {
-        if (TrackService.running && !TrackService.recording) { TrackService.stop(this); toast("กำลังหยุด…"); ui.postDelayed({ refresh() }, 800); return }
+        if (TrackService.running && !TrackService.recording && !TrackService.finding) { TrackService.stop(this); toast("กำลังหยุด…"); ui.postDelayed({ refresh() }, 800); return }
+        if (TrackService.finding) { toast("ระบบตามหาเครื่องเปิดอยู่ (เฝ้าพื้นที่ให้ด้วย) — ปิดก่อนถ้าจะเริ่มโหมดอื่น"); return }
         if (TrackService.recording) { toast("กำลังบันทึกเส้นทางอยู่ — เฝ้าพื้นที่ให้ระหว่างบันทึกแล้ว"); return }
         if (db.activeFences().isEmpty()) { toast("สร้างพื้นที่ก่อน"); return }
         needLocation {

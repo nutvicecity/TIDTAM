@@ -176,3 +176,12 @@ CREATE TABLE IF NOT EXISTS gps_fence_events (
   device TEXT
 );
 CREATE INDEX IF NOT EXISTS gps_fence_events_t ON gps_fence_events(t);
+
+-- "Find my device": phones that switched the feature on in the Noad app, their last position and a pending "ring" request.
+CREATE TABLE IF NOT EXISTS gps_devices (
+  id TEXT PRIMARY KEY,
+  name TEXT,
+  last_t INTEGER, lat REAL, lng REAL, acc REAL, batt INTEGER,
+  seen INTEGER NOT NULL,
+  ring_req INTEGER NOT NULL DEFAULT 0
+);

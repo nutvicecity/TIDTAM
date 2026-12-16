@@ -17,6 +17,10 @@
 //   POST /api/gps/fence/delete { id }                          (also removes its events)
 //   POST /api/gps/fence/event { id, fence, kind: "enter"|"exit", t?, lat?, lng?, name?, device? }
 //   POST /api/gps/fence/events { limit?, fence? }              -> { events, now }
+//   POST /api/gps/device/ping { id, name?, t?, lat?, lng?, acc?, batt? }   (phone, while "find my device" is on) -> { ok, ring }
+//   POST /api/gps/devices     {}                               -> { devices, now }
+//   POST /api/gps/device/ring { id }                           ask the phone to sound an alarm at its next ping
+//   POST /api/gps/device/delete { id }
 //   POST /api/gps/live         {}                               -> { trips (recording now), now }
 //   POST /api/gps/purge        { days }                         delete data older than N days
 //   POST /api/gps/wipe         { confirm: "DELETE" }            delete everything
@@ -184,6 +188,37 @@ export async function gpsApi(req, env, path, h) {
       const { results } = await q.all();
       return h.json({ events: results, now: t0 });
     }
+    case "device/ping": {
+      if (who !== "device") return h.json({ error: "phone key required" }, 403);
+      if (!ID_RE.test(id)) return bad();
+      const lat = num(b.lat, -90, 90), lng = num(b.lng, -180, 180);
+      const hasPos = lat !== null && lng !== null;
+      const t = hasPos ? (num(b.t, 1e12, t0 + DAY) ?? t0) : null;
+      const batt = num(b.batt, 0, 100);
+      await env.DB.prepare(
+        "INSERT INTO gps_devices (id, name, last_t, lat, lng, acc, batt, seen) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) " +
+        "ON CONFLICT(id) DO UPDATE SET name = CASE WHEN ?2 = '' THEN name ELSE ?2 END, " +
+        "last_t = COALESCE(?3, last_t), lat = CASE WHEN ?3 IS NULL THEN lat ELSE ?4 END, lng = CASE WHEN ?3 IS NULL THEN lng ELSE ?5 END, " +
+        "acc = CASE WHEN ?3 IS NULL THEN acc ELSE ?6 END, batt = COALESCE(?7, batt), seen = ?8"
+      ).bind(id, clip(b.name, 40), t, hasPos ? lat : null, hasPos ? lng : null, hasPos ? num(b.acc, 0, 1e6) : null, batt === null ? null : Math.round(batt), t0).run();
+      const row = await env.DB.prepare("SELECT ring_req FROM gps_devices WHERE id = ?").bind(id).first();
+      const ring = !!row && row.ring_req > 0 && t0 - row.ring_req < 10 * 60 * 1000;
+      if (row && row.ring_req > 0) await env.DB.prepare("UPDATE gps_devices SET ring_req = 0 WHERE id = ?").bind(id).run();
+      return h.json({ ok: true, ring, now: t0 });
+    }
+    case "devices": {
+      const { results } = await env.DB.prepare("SELECT id, name, last_t, lat, lng, acc, batt, seen, ring_req FROM gps_devices ORDER BY seen DESC LIMIT 50").all();
+      return h.json({ devices: results, now: t0 });
+    }
+    case "device/ring": {
+      if (!id) return bad();
+      const r = await env.DB.prepare("UPDATE gps_devices SET ring_req = ? WHERE id = ?").bind(t0, id).run();
+      return h.json({ ok: true, found: (r.meta?.changes ?? 1) > 0 });
+    }
+    case "device/delete":
+      if (!id) return bad();
+      await env.DB.prepare("DELETE FROM gps_devices WHERE id = ?").bind(id).run();
+      return h.json({ ok: true });
     case "live": {
       const { results } = await env.DB.prepare("SELECT * FROM gps_trips WHERE live = 1 AND ended IS NULL ORDER BY last_t DESC LIMIT 10").all();
       return h.json({ trips: results, now: t0 });
@@ -202,7 +237,7 @@ export async function gpsApi(req, env, path, h) {
     }
     case "wipe":
       if (b.confirm !== "DELETE") return bad("type DELETE to confirm");
-      await env.DB.batch([env.DB.prepare("DELETE FROM gps_points"), env.DB.prepare("DELETE FROM gps_trips"), env.DB.prepare("DELETE FROM gps_tags"), env.DB.prepare("DELETE FROM gps_fence_events"), env.DB.prepare("DELETE FROM gps_fences")]);
+      await env.DB.batch([env.DB.prepare("DELETE FROM gps_points"), env.DB.prepare("DELETE FROM gps_trips"), env.DB.prepare("DELETE FROM gps_tags"), env.DB.prepare("DELETE FROM gps_fence_events"), env.DB.prepare("DELETE FROM gps_fences"), env.DB.prepare("DELETE FROM gps_devices")]);
       return h.json({ ok: true });
 
     case "webtoken": {

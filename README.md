@@ -46,7 +46,7 @@ run and reuses them afterwards.
 
 | | **Noad** (`gps/`) | **ตามหาเครื่อง** (`finder/`) |
 |---|---|---|
-| Purpose | The tracking app: pins, trips, geofences | Retired: only shows a notice and a shortcut to uninstall |
+| Purpose | The tracking app: pins, trips, geofences, find-my-device (position + ring from the web) | Retired: only shows a notice and a shortcut to uninstall |
 | Package | `com.example.pikat` | `com.example.ddoefinder` |
 | Server | Yes: `/api/gps/*`, web page `/gps`, key `DDOE_GPS_KEY` | None: no network, no key, no permissions |
 | Update channel | `gps` (checked with the GPS key) | `finder` (admin only; the app has no updater) |
