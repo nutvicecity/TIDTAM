@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://i.ytimg.com data:; media-src https: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<title>ดาวน์โหลดเด้อ</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="titlebar"><div class="tb-logo"></div><span>ดาวน์โหลดเด้อ</span></div>
+
+<!-- Activation gate (invite link) -->
+<div id="gate" class="gate" hidden>
+  <div class="gate-card">
+    <div class="logo big"></div>
+    <div class="lbl">INVITE · WINDOWS</div>
+    <h1>ดาวน์โหลดเด้อ</h1>
+    <p class="dim">วางลิงก์เชิญ หรือพิมพ์รหัส เพื่อเปิดใช้งานบนเครื่องนี้ (ลิงก์ใช้ได้กับเครื่องเดียว)</p>
+    <input id="gateCode" class="field" placeholder="ลิงก์เชิญ หรือรหัส" autocomplete="off">
+    <input id="gateName" class="field" placeholder="ชื่อของคุณ (ไม่บังคับ)" autocomplete="off">
+    <div id="gateStatus" class="status"></div>
+    <button id="gateGo" class="btn primary wide">เปิดใช้งาน</button>
+  </div>
+</div>
+
+<div id="app" class="app" hidden>
+  <aside class="sidebar">
+    <div class="brand"><div class="logo"></div><div><div class="brand-name">ดาวน์โหลดเด้อ</div><div class="lbl">FOR WINDOWS</div></div></div>
+    <button class="nav on" data-view="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>หน้าแรก</button>
+    <button class="nav" data-view="downloads"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></svg>ดาวน์โหลด<span id="dlBadge" class="badge" hidden>0</span></button>
+    <button class="nav" data-view="history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>ประวัติการค้นหา</button>
+    <div class="grow"></div>
+    <button id="accountBtn" class="acct"><div id="acctAvatar" class="avatar">?</div><div><div id="acctName" class="acct-name">บัญชีผู้ใช้</div><div id="acctSub" class="dim sm">ยังไม่ได้เข้าสู่ระบบ</div></div></button>
+    <div class="dim sm center" id="verLabel"></div>
+  </aside>
+
+  <main class="main">
+    <div id="updateBar" class="update-bar" hidden><span id="updateText"></span><button id="updateGo" class="btn primary sm-btn">อัปเดตเลย</button><button id="updateLater" class="btn glass sm-btn">ภายหลัง</button></div>
+
+    <!-- Home / results -->
+    <section id="view-home" class="view">
+      <div class="searchrow">
+        <div class="searchbox" id="searchBox">
+          <svg viewBox="0 0 24 24" class="ic"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="q" placeholder="ค้นหาคลิป หรือวางลิงก์ YouTube (Ctrl+V)" autocomplete="off" spellcheck="false">
+          <button id="qClear" class="x" aria-label="ล้าง" hidden>✕</button>
+          <button id="pasteBtn" class="btn glass sm-btn">วางลิงก์</button>
+          <div id="suggest" class="suggest" hidden></div>
+        </div>
+        <button id="searchGo" class="btn primary">ค้นหา</button>
+      </div>
+      <div id="chips" class="chips"></div>
+      <div id="grid" class="grid"></div>
+      <div id="homeMsg" class="msg"></div>
+    </section>
+
+    <!-- Player -->
+    <section id="view-player" class="view" hidden>
+      <div class="player-wrap">
+        <div class="player-main">
+          <button id="backBtn" class="back"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>กลับ</button>
+          <div class="video-box">
+            <video id="video" controls controlsList="nodownload" preload="auto"></video>
+            <div id="videoMsg" class="video-msg" hidden></div>
+          </div>
+          <div><div id="pTitle" class="p-title"></div><div id="pMeta" class="dim"></div></div>
+          <div class="transport">
+            <button id="prevBtn" class="sq" aria-label="เพลงก่อนหน้า"><svg viewBox="0 0 24 24" class="fill"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+            <button id="playBtn" class="sq big" aria-label="เล่น/หยุด"><svg viewBox="0 0 24 24" class="fill" id="playIcon"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+            <button id="nextBtn" class="sq" aria-label="เพลงถัดไป"><svg viewBox="0 0 24 24" class="fill"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+            <div class="grow"></div>
+            <button id="dlMp3" class="btn glass tall">ดาวน์โหลด MP3</button>
+            <button id="dlMp4" class="btn primary tall">ดาวน์โหลด MP4</button>
+          </div>
+          <div class="card-row">
+            <div class="card">
+              <div class="grow"><div class="lbl">SPEED</div><div id="speedVal" class="card-val">ความเร็วปกติ</div></div>
+              <button id="speedDown" class="mini" aria-label="ลดความเร็ว">−</button>
+              <button id="speedUp" class="mini" aria-label="เพิ่มความเร็ว">+</button>
+              <button id="speedReset" class="mini wide-mini">รีเซ็ต</button>
+            </div>
+            <div class="card">
+              <div class="grow"><div class="lbl">AUTOPLAY</div><div id="autoVal" class="card-val">เล่นต่ออัตโนมัติ · เปิด</div></div>
+              <button id="autoBtn" class="mini wide-mini">สลับ</button>
+            </div>
+          </div>
+          <div class="card-row">
+            <div class="card">
+              <div class="grow"><div class="lbl">STREAM</div><div id="streamVal" class="card-val">โหมดภาพ</div><div id="streamStats" class="stat"></div></div>
+              <button id="listenBtn" class="mini wide-mini">ฟังเพลง</button>
+            </div>
+          </div>
+        </div>
+        <aside class="queue"><div class="queue-head">คิวเล่นต่อ</div><div id="queue"></div></aside>
+      </div>
+    </section>
+
+    <!-- Downloads -->
+    <section id="view-downloads" class="view" hidden>
+      <div class="head-row">
+        <div class="grow"><div class="h1">ดาวน์โหลด</div><div id="dirLabel" class="dim"></div></div>
+        <button id="convertBtn" class="btn glass sm-btn">แปลงวีดีโอในเครื่องเป็น MP3</button>
+        <button id="ytdlpBtn" class="btn glass sm-btn">อัปเดต yt-dlp</button>
+        <button id="openDir" class="btn glass sm-btn">เปิดโฟลเดอร์</button>
+        <button id="chooseDir" class="btn glass sm-btn">เปลี่ยนที่บันทึก</button>
+      </div>
+      <div id="jobs"></div>
+      <div id="jobsEmpty" class="msg">ยังไม่มีงานดาวน์โหลด กดปุ่ม MP3 / MP4 บนคลิปเพื่อเริ่ม</div>
+    </section>
+
+    <!-- History -->
+    <section id="view-history" class="view" hidden>
+      <div class="head-row">
+        <div class="grow"><div class="h1">ประวัติการค้นหา</div><div class="dim">คำที่ค้นซ้ำบ่อยจะขึ้นเป็นอันดับแรกเมื่อกดช่องค้นหา</div></div>
+        <button id="histClear" class="btn glass sm-btn">ล้างทั้งหมด</button>
+      </div>
+      <div id="histList"></div>
+      <div id="histEmpty" class="msg">ยังไม่มีประวัติการค้นหา</div>
+    </section>
+
+    <!-- Account -->
+    <section id="view-account" class="view" hidden>
+      <div id="acctBody" class="acct-body"></div>
+    </section>
+  </main>
+</div>
+
+<div id="modal" class="modal" hidden><div id="modalBox" class="modal-box"></div></div>
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+name: Build Windows app
+
+# Manual only: Actions -> Build Windows app -> Run workflow.
+#   publish = false : builds a test installer (artifact DownloadDer-WINDOWS, needs GitHub login)
+#   publish = true  : also stores the installer on the invite server (invite page + owner link + in-app updates)
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Send this build to the invite server (invite pages + in-app updates)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-main
+  cancel-in-progress: false
+
+env:
+  CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+  CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+  CI: "true"
+  WRANGLER_SEND_METRICS: "false"
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      pubkey: ${{ steps.keys.outputs.pubkey }}
+      kv: ${{ steps.keys.outputs.kv }}
+      name: ${{ steps.ver.outputs.name }}
+      code: ${{ steps.ver.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      # Deploys the Worker (new /w and /i/:token/win routes) and exports the public license key.
+      - name: Set up Cloudflare (invite server)
+        run: bash server/bootstrap.sh
+      - name: Smoke test the server
+        run: bash server/smoke.sh
+      - id: keys
+        run: |
+          echo "pubkey=$DDOE_PUBKEY" >> "$GITHUB_OUTPUT"
+          echo "kv=$DDOE_KV_ID" >> "$GITHUB_OUTPUT"
+      - id: ver
+        run: |
+          PREV="$(curl -fsS -m 30 https://ddoe.nutvicecity.workers.dev/api/update/win | jq -r '.versionName // empty' || true)"
+          if [ -z "$PREV" ]; then NEXT="1.0.0"; else NEXT="$(echo "$PREV" | awk -F. '{ $NF = $NF + 1 } 1' OFS=.)"; fi
+          if [ "${{ inputs.publish }}" = "true" ]; then NAME="$NEXT"; else NAME="$NEXT-test"; fi
+          echo "previous published: ${PREV:-none} -> this build: $NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: prep
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Config + version
+        run: |
+          node -e 'require("fs").writeFileSync("config.json", JSON.stringify({ pubkey: process.env.PUBKEY, versionCode: +process.env.CODE }))'
+          npm version "${{ needs.prep.outputs.name }}" --no-git-tag-version --allow-same-version
+        env:
+          PUBKEY: ${{ needs.prep.outputs.pubkey }}
+          CODE: ${{ needs.prep.outputs.code }}
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Fetch yt-dlp, ffmpeg and deno
+        run: node scripts/fetch-tools.js
+      - name: Build installer
+        run: npx electron-builder --win nsis --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Smoke test the packaged app
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist/win-unpacked -Filter *.exe | Where-Object { $_.Name -notmatch 'Uninstall' } | Select-Object -First 1
+          Write-Host "launching $($exe.FullName)"
+          $env:DDOE_SMOKE_OUT = Join-Path $PWD 'smoke.txt'
+          $env:DDOE_BENCH = '1'
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke' -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); Write-Host 'smoke test timed out'; if (Test-Path $env:DDOE_SMOKE_OUT) { Get-Content $env:DDOE_SMOKE_OUT }; exit 1 }
+          if (Test-Path $env:DDOE_SMOKE_OUT) { Get-Content $env:DDOE_SMOKE_OUT }
+          Write-Host "exit code $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { exit 1 }
+      - run: ls -la dist/*.exe
+      # Straight from this runner to the invite server, so publishing does not depend on
+      # GitHub artifact storage (which may be full).
+      - name: Upload installer to invite server
+        if: inputs.publish
+        env:
+          DDOE_KV_ID: ${{ needs.prep.outputs.kv }}
+          RELEASE_JSON: ${{ github.workspace }}/desktop/release.json
+        run: |
+          bash ../server/upload_apk.sh win "$PWD/dist/DownloadDer-Setup.exe" "${GITHUB_SHA::12}" "${{ needs.prep.outputs.code }}" "${{ needs.prep.outputs.name }}"
+      # Test copy for GitHub login holders; ignored when the artifact quota is exhausted.
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: DownloadDer-WINDOWS
+          path: desktop/dist/DownloadDer-Setup.exe
+          retention-days: 3

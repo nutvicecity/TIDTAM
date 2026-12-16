@@ -1,0 +1,14 @@
+# Generated in CI by server/bootstrap.sh (IDs filled in there).
+name = "ddoe"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "KV"
+id = "__KV_ID__"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ddoe-db"
+database_id = "__D1_ID__"

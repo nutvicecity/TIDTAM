@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">กุซังโฆษณา</string>
+    <string name="empty_hint">ค้นหาเพลงหรือคลิปที่ต้องการ\nดูในแอป แล้วดาวน์โหลดเป็น MP3 หรือวีดีโอ</string>
+</resources>

@@ -1,0 +1,124 @@
+name: Build APK
+
+# Push to main: build + deploy the server + test APKs as run artifacts (nothing is sent to apps).
+# Sending an update to the apps is manual: Actions → Build APK → Run workflow → publish = true.
+on:
+  push:
+    branches: ["main"]
+    paths-ignore: [".github/workflows/rollback.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Send this build to the apps (update channels + invite links)"
+        type: boolean
+        default: false
+      flavors:
+        description: "Which builds to send when publishing (space separated)"
+        default: "guest admin barber personal finder fbdl gps"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Creates KV/D1/secrets on first run, deploys the invite server,
+      # and exports the signing key + admin key for the build (masked).
+      - name: Set up Cloudflare (invite server)
+        run: bash server/bootstrap.sh
+
+      # Live check of accounts + search history before anything is built or published.
+      - name: Smoke test the server
+        run: bash server/smoke.sh
+
+      - name: Build admin, guest and barber APKs
+        run: |
+          # Every CI build gets a higher versionCode so installed apps see it as an update.
+          export DDOE_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))
+          # Shown version counts up normally: last published version + 1 on the last number
+          # (3.15 -> 3.16 -> 3.17 ...). Test builds show "<next>-test" and don't use up the number.
+          PREV="$(curl -fsS -m 30 https://ddoe.nutvicecity.workers.dev/api/update/admin | jq -r '.versionName // empty' || true)"
+          [ -n "$PREV" ] || PREV="3.15"
+          NEXT="$(echo "$PREV" | awk -F. '{ $NF = $NF + 1 } 1' OFS=.)"
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.publish }}" = "true" ]; then
+            export DDOE_VERSION_NAME="$NEXT"
+          else
+            export DDOE_VERSION_NAME="$NEXT-test"
+          fi
+          echo "previous published: $PREV -> this build: $DDOE_VERSION_NAME"
+          echo "DDOE_VERSION_CODE=$DDOE_VERSION_CODE" >> "$GITHUB_ENV"
+          echo "DDOE_VERSION_NAME=$DDOE_VERSION_NAME" >> "$GITHUB_ENV"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleAdminRelease assembleGuestRelease assembleBarberRelease assemblePersonalRelease :finder:assembleRelease :fbdl:assembleRelease :gps:assembleRelease
+          ls -la app/build/outputs/apk/*/release/ finder/build/outputs/apk/release/ fbdl/build/outputs/apk/release/ gps/build/outputs/apk/release/
+
+      # All three go to the private store on the invite server: guest for invite links,
+      # and each flavor's in-app update channel.
+      - name: Upload APKs to invite server
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        run: |
+          bash server/prune_kv.sh
+          for f in ${{ inputs.flavors || 'guest admin barber personal finder fbdl' }}; do
+            if [ "$f" = finder ]; then APK="$PWD/finder/build/outputs/apk/release/finder-release.apk"
+            elif [ "$f" = fbdl ]; then APK="$PWD/fbdl/build/outputs/apk/release/fbdl-release.apk"
+            elif [ "$f" = gps ]; then APK="$PWD/gps/build/outputs/apk/release/gps-release.apk"
+            else APK="$PWD/app/build/outputs/apk/$f/release/app-$f-release.apk"; fi
+            bash server/upload_apk.sh "$f" "$APK" "${GITHUB_SHA::12}" "$DDOE_VERSION_CODE" "$DDOE_VERSION_NAME"
+          done
+          grep -h "DOWNLOAD_LINK" /dev/null || true
+
+      # Test copy of the guest app (install by hand; activation still required).
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: DownloadDer-GUEST
+          path: app/build/outputs/apk/guest/release/app-guest-release.apk
+          retention-days: 3
+
+      # Owner's app: downloadable only by signed-in repo members (private repo).
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: DownloadDer-ADMIN
+          path: app/build/outputs/apk/admin/release/app-admin-release.apk
+          retention-days: 3
+
+      # Stand-alone branded app (มนตรี บาร์เบอร์), not part of the invite system.
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: DownloadDer-BARBER
+          path: app/build/outputs/apk/barber/release/app-barber-release.apk
+          retention-days: 3
+
+      # No public APK any more: remove releases published by older builds.
+      - name: Remove old public releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in latest-build dl-fd400a5d4bd8; do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done

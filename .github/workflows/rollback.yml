@@ -1,0 +1,59 @@
+name: Roll back update channel
+
+# Points apk:<flavor>:meta back to an older build whose chunks are still in KV
+# (upload_apk.sh keeps the current and previous version). No build is made.
+# Note: apps that already installed the newer version keep it (Android can't downgrade).
+on:
+  workflow_dispatch:
+    inputs:
+      flavors:
+        description: "Space-separated flavors (guest admin barber)"
+        default: "guest admin"
+      ver:
+        description: "Build id = first 12 chars of the commit SHA"
+        required: true
+      code:
+        description: "versionCode of that build (run number + 100)"
+        required: true
+      name:
+        description: "versionName of that build (3.<run number>)"
+        required: true
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    env:
+      CF: https://api.cloudflare.com/client/v4/accounts/${{ secrets.CLOUDFLARE_ACCOUNT_ID }}/storage/kv/namespaces
+      AUTH: "Authorization: Bearer ${{ secrets.CLOUDFLARE_API_TOKEN }}"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Switch channels
+        env:
+          FLAVORS: ${{ inputs.flavors }}
+          VER: ${{ inputs.ver }}
+          CODE: ${{ inputs.code }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -euo pipefail
+          NS=$(curl -fsS -H "$AUTH" "$CF?per_page=100" | jq -r '.result[] | select(.title=="ddoe-files") | .id')
+          [ -n "$NS" ] || { echo "KV namespace not found"; exit 1; }
+          NOTES=$(git show "$VER:release.json" 2>/dev/null | jq -r '.notes // ""' || echo "")
+          for f in $FLAVORS; do
+            KEYS=$(curl -fsS -H "$AUTH" "$CF/$NS/keys?prefix=apk:$f:$VER:&limit=100" | jq -r '.result[].name' | sort -t: -k4 -n)
+            N=$(echo "$KEYS" | grep -c . || true)
+            [ "$N" -gt 0 ] || { echo "$f: no chunks for $VER (already deleted?)"; exit 1; }
+            SIZE=0
+            for k in $KEYS; do
+              S=$(curl -fsS -H "$AUTH" -o /dev/null -w '%{size_download}' "$CF/$NS/values/$(jq -rn --arg k "$k" '$k|@uri')")
+              SIZE=$((SIZE + S))
+            done
+            jq -cn --arg ver "$VER" --argjson size "$SIZE" --argjson n "$N" --argjson code "$CODE" \
+              --arg name "$NAME" --arg notes "$NOTES" \
+              '{ver:$ver,size:$size,chunks:$n,versionCode:$code,versionName:$name,notes:$notes,mandatory:false}' > meta.json
+            curl -fsS -X PUT -H "$AUTH" -H "Content-Type: text/plain" --data-binary @meta.json \
+              "$CF/$NS/values/$(jq -rn --arg k "apk:$f:meta" '$k|@uri')" > /dev/null
+            echo "$f -> $(cat meta.json)"
+          done

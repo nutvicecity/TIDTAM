@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.YtMp3" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FF4D6D</item>
+        <item name="android:colorPrimary">#E53935</item>
+        <item name="android:colorControlActivated">#FF4D6D</item>
+        <item name="android:textCursorDrawable">@null</item>
+        <item name="android:windowBackground">#0B0B14</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#120810</item>
+        <!-- Keep the classic status-bar layout on Android 15 (targetSdk 35). -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+
+    <!-- Round glass icon button in top bars -->
+    <style name="IconBtn">
+        <item name="android:layout_width">42dp</item>
+        <item name="android:layout_height">42dp</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/bg_icon_btn</item>
+        <item name="android:foreground">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:elevation">6dp</item>
+        <item name="android:outlineSpotShadowColor">#FF2D55</item>
+        <item name="android:outlineAmbientShadowColor">#FF2D55</item>
+    </style>
+
+    <style name="GlassCard">
+        <item name="android:background">@drawable/bg_glass</item>
+        <item name="android:elevation">10dp</item>
+        <item name="android:outlineSpotShadowColor">#E53935</item>
+        <item name="android:outlineAmbientShadowColor">#80FF2D55</item>
+    </style>
+
+    <!-- 3D buttons: depth layer in the drawable + press animation -->
+    <style name="Btn3D">
+        <item name="android:gravity">center</item>
+        <item name="android:paddingBottom">5dp</item>
+        <item name="android:stateListAnimator">@animator/press_3d</item>
+        <item name="android:outlineSpotShadowColor">#FF2D55</item>
+        <item name="android:outlineAmbientShadowColor">#FF2D55</item>
+    </style>
+
+    <style name="Btn3D.Primary">
+        <item name="android:background">@drawable/bg_primary</item>
+    </style>
+
+    <style name="Btn3D.Glass">
+        <item name="android:background">@drawable/bg_secondary</item>
+    </style>
+
+    <style name="BtnText">
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:shadowColor">#80000000</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">2</item>
+    </style>
+
+    <style name="NeonProgress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/progress_neon</item>
+        <item name="android:indeterminateTint">#FF4D6D</item>
+        <item name="android:minHeight">6dp</item>
+        <item name="android:maxHeight">6dp</item>
+    </style>
+
+    <!-- Small uppercase-ish section label with letter spacing -->
+    <style name="TechLabel">
+        <item name="android:textColor">#FF8A9E</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:letterSpacing">0.12</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="PlayerChip">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:background">@drawable/bg_chip_dark</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:textColor">#FF8D96A0</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+    <!-- Player sheet: see-through window so the screen underneath shows while the sheet is dragged down -->
+    <style name="Theme.YtMp3.Player">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+</resources>

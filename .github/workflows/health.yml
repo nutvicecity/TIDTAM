@@ -1,0 +1,28 @@
+name: Server health check
+
+# Manual, read-only: asks the live server a few public questions and prints the answers.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the server
+        run: |
+          B=https://ddoe.nutvicecity.workers.dev
+          echo "== update channels (version the apps are offered) =="
+          for f in guest admin barber win personal finder fbdl; do
+            printf '%-9s ' "$f"; curl -sS -m 20 "$B/api/update/$f" | jq -c '{versionName, versionCode, size}' 2>/dev/null || echo "no answer"
+          done
+          echo "== server alive (invite page for a made-up code: 410 = server + database answer) =="
+          curl -sS -m 20 -o /dev/null -w 'invite page: HTTP %{http_code}\n' "$B/i/Zz9Zz9Zz9"
+          echo "== accounts / history API (401 = alive, asks for app credentials) =="
+          curl -sS -m 20 -o /dev/null -w 'account register without credentials: HTTP %{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' "$B/api/account/register"
+          echo "== tracking (must not exist: 404, or 401 for the key-protected one) =="
+          curl -sS -m 20 -o /dev/null -w 'POST /api/admin/track/devices: HTTP %{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' "$B/api/admin/track/devices"
+          curl -sS -m 20 -o /dev/null -w 'POST /api/web/track/devices:   HTTP %{http_code}\n' -X POST -H 'content-type: application/json' -d '{}' "$B/api/web/track/devices"
+          curl -sS -m 20 -o /dev/null -w 'GET  /finder:                  HTTP %{http_code}\n' "$B/finder"

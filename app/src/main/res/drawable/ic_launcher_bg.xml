@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="40" android:gradientRadius="80">
+                <item android:offset="0" android:color="#FF3A0F1E" />
+                <item android:offset="0.55" android:color="#FF140B16" />
+                <item android:offset="1" android:color="#FF07070C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- perspective floor grid -->
+    <path android:strokeColor="#40FF4D6D" android:strokeWidth="0.8"
+        android:pathData="M54,74L-40,108M54,74L-6,108M54,74L24,108M54,74L54,108M54,74L84,108M54,74L114,108M54,74L148,108M0,78H108M0,84H108M0,94H108" />
+    <path android:strokeColor="#99FF4D6D" android:strokeWidth="1" android:pathData="M0,74H108" />
+</vector>

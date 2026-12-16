@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตัวอย่าง: ลิงก์เชิญ + อนุมัติเครดิต (แอปหลักเท่านั้น)</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#1d1d22;font-family:"Noto Sans Thai",Roboto,sans-serif;color:#fff;padding:28px}
+  .row{display:flex;gap:34px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
+  .cap{text-align:center;color:#ccc;font-size:15px;margin-top:14px;max-width:360px}
+  .phone{width:360px;height:760px;border-radius:30px;overflow:hidden;background:#0B0B14;display:flex;flex-direction:column;
+    box-shadow:0 0 0 8px #0c0c0f,0 0 0 9px #333,0 20px 50px rgba(0,0,0,.7)}
+  .status{height:24px;padding:0 18px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#ddd}
+  .top{height:56px;display:flex;align-items:center;padding:0 16px;gap:12px;font-size:18px;font-weight:700}
+  .body{flex:1;overflow:hidden;padding:0 14px 14px}
+  .tabs{display:flex;gap:8px;margin:4px 0 12px}
+  .tab{padding:7px 14px;border-radius:18px;background:#1E1C28;font-size:13px;color:#aaa}
+  .tab.on{background:linear-gradient(90deg,#FF8A65,#FF4D6D,#E53935);color:#fff}
+  .sec{color:#FF8A9E;font-size:11px;letter-spacing:.1em;margin:12px 0 6px}
+  .card{background:linear-gradient(#262432,#161420);border-radius:14px;padding:11px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .card .t{flex:1;min-width:0}
+  .n{font-size:14px}
+  .s{font-size:11px;color:#9a9aa8;margin-top:2px}
+  .chain{font-size:11px;margin-top:5px;display:flex;gap:4px;flex-wrap:wrap}
+  .chip{padding:2px 8px;border-radius:9px;background:#2a2838;color:#ddd}
+  .chip.g{background:#1d3a2a;color:#7be3a1}
+  .btn{padding:8px 12px;border-radius:16px;font-size:12px;font-weight:700;white-space:nowrap}
+  .ok{background:linear-gradient(90deg,#2ecc71,#1e9e55);box-shadow:0 0 12px rgba(46,204,113,.45)}
+  .no{background:#2a2838;color:#ff8a9e;font-weight:500}
+  .done{color:#7be3a1;font-size:12px}
+  .sum{display:flex;gap:8px;margin-bottom:6px}
+  .sum div{flex:1;background:#1E1C28;border-radius:12px;padding:9px;text-align:center}
+  .sum b{display:block;font-size:20px;color:#FF8A65}
+  .sum span{font-size:10px;color:#9a9aa8}
+  .sheet{background:#1b1926;border-radius:20px 20px 0 0;padding:16px;margin-top:auto}
+  .sheet h3{font-size:16px;margin-bottom:10px}
+  .line{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;border-bottom:1px solid #2a2838}
+  .line b{color:#7be3a1}
+  .tot{display:flex;justify-content:space-between;font-size:15px;font-weight:700;padding:10px 0}
+  .acts{display:flex;gap:8px}.acts .btn{flex:1;text-align:center;padding:12px}
+  .dim{opacity:.35}
+</style>
+</head>
+<body>
+<div class="row">
+
+  <!-- หน้า 1 -->
+  <div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="top">← ลิงก์เชิญ <span style="margin-left:auto;font-size:11px;color:#FF8A9E;font-weight:400">แอปหลักเท่านั้น</span></div>
+      <div class="body">
+        <div class="tabs"><span class="tab">ลิงก์เชิญ</span><span class="tab on">รออนุมัติ (3)</span><span class="tab">อนุมัติแล้ว</span></div>
+        <div class="sum"><div><b>3</b><span>รออนุมัติ</span></div><div><b>128</b><span>เครดิตที่จ่ายไป</span></div><div><b>14</b><span>ผู้ใช้ทั้งหมด</span></div></div>
+
+        <div class="sec">รออนุมัติ</div>
+        <div class="card"><div class="t">
+          <div class="n">คุณ D ใช้งานครบเงื่อนไข</div>
+          <div class="s">ชวนโดย C · เครื่อง Galaxy A54</div>
+          <div class="chain"><span class="chip g">C +30</span><span class="chip g">B +3</span><span class="chip g">A +1</span></div>
+        </div><div class="btn ok">อนุมัติ</div></div>
+
+        <div class="card"><div class="t">
+          <div class="n">คุณ F ใช้งานครบเงื่อนไข</div>
+          <div class="s">ชวนโดย E · เครื่อง Redmi 12</div>
+          <div class="chain"><span class="chip g">E +30</span><span class="chip">ไม่มีชั้นบน</span></div>
+        </div><div class="btn ok">อนุมัติ</div></div>
+
+        <div class="card"><div class="t">
+          <div class="n">คุณ H ใช้งานครบเงื่อนไข</div>
+          <div class="s">ชวนโดย G · เครื่อง OPPO A17</div>
+          <div class="chain"><span class="chip g">G +30</span><span class="chip g">E +3</span><span class="chip g">B +1</span></div>
+        </div><div class="btn ok">อนุมัติ</div></div>
+
+        <div class="sec">อนุมัติล่าสุด</div>
+        <div class="card"><div class="t"><div class="n">คุณ C</div><div class="s">B +30 · A +3</div></div><span class="done">✓ อนุมัติแล้ว</span></div>
+      </div>
+    </div>
+    <div class="cap">1) แท็บ "รออนุมัติ" ในหน้า "ลิงก์เชิญ" (เฉพาะแอปหลัก) แสดงว่าจะจ่ายเครดิตให้ใครเท่าไร</div>
+  </div>
+
+  <!-- หน้า 2 -->
+  <div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="top">← ลิงก์เชิญ</div>
+      <div class="body dim"><div class="card"><div class="t"><div class="n">คุณ D ใช้งานครบเงื่อนไข</div></div></div></div>
+      <div class="sheet">
+        <h3>ยืนยันอนุมัติ: คุณ D</h3>
+        <div class="line"><span>ชั้น 1 · C (ชวนตรง)</span><b>+30</b></div>
+        <div class="line"><span>ชั้น 2 · B</span><b>+3</b></div>
+        <div class="line"><span>ชั้น 3 · A</span><b>+1</b></div>
+        <div class="tot"><span>รวมที่จะจ่าย</span><span style="color:#FF8A65">34 เครดิต</span></div>
+        <div class="acts"><div class="btn no">ปฏิเสธ</div><div class="btn ok">ยืนยันอนุมัติ</div></div>
+      </div>
+    </div>
+    <div class="cap">2) กดอนุมัติ → ยืนยันอีกครั้งก่อนจ่ายเครดิต 3 ชั้น (ตัวเลขชั้น 3 ในภาพคือตัวอย่าง +1)</div>
+  </div>
+
+  <!-- หน้า 3: ผู้ใช้ -->
+  <div>
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●●</span></div>
+      <div class="top">← ชวนเพื่อน</div>
+      <div class="body">
+        <div class="sum"><div><b>64</b><span>เครดิต</span></div><div><b>2</b><span>เพื่อนสำเร็จ</span></div><div><b>1</b><span>รออนุมัติ</span></div></div>
+        <div class="card"><div class="t"><div class="n">เครดิตคงเหลือ 64</div><div class="s">ยังไม่ระบุรายการแลก</div></div><div class="btn ok" style="background:linear-gradient(90deg,#FF8A65,#FF4D6D)">ถอนเครดิต</div></div>
+        <div class="card"><div class="t"><div class="n" style="font-family:monospace">dder.app/r/K7M2QX</div><div class="s">ลิงก์เชิญของฉัน</div></div><div class="btn ok">แชร์</div></div>
+        <div class="sec">เพื่อนที่ชวน</div>
+        <div class="card"><div class="t"><div class="n">คุณ B</div><div class="s">ชั้น 1 · ได้ +30</div></div><span class="done">✓</span></div>
+        <div class="card"><div class="t"><div class="n">คุณ D</div><div class="s">ชั้น 2 (ผ่านคุณ B) · ได้ +3</div></div><span class="done">✓</span></div>
+        <div class="card"><div class="t"><div class="n">คุณ H</div><div class="s">ชั้น 3 · รอแอดมินอนุมัติ</div></div><span class="s">⏳</span></div>
+      </div>
+    </div>
+    <div class="cap">3) แอปของผู้ใช้ทั่วไป: ไม่มีปุ่มอนุมัติ เห็นแค่สถานะ "รออนุมัติ / สำเร็จ" และมีปุ่ม "ถอนเครดิต" (ยังไม่ระบุว่าแลกอะไร)</div>
+  </div>
+
+</div>
+</body>
+</html>
