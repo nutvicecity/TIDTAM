@@ -40,6 +40,9 @@ class MainActivity : Activity() {
     private lateinit var recBtn: Button
     private lateinit var tagsBox: LinearLayout
     private lateinit var tripsBox: LinearLayout
+    private lateinit var watchBtn: Button
+    private lateinit var fencesBox: LinearLayout
+    private lateinit var eventsBox: LinearLayout
     private val ui = Handler(Looper.getMainLooper())
     private var pending: (() -> Unit)? = null
     private val tick = object : Runnable { override fun run() { refresh(); ui.postDelayed(this, 3000) } }
@@ -58,7 +61,7 @@ class MainActivity : Activity() {
         super.onResume()
         // a trip the system ended while the app was closed: make sure it's closed properly
         val active = prefs().getString("active_trip", null)
-        if (active != null && !TrackService.running) {
+        if (active != null && !TrackService.recording) {
             db.endTrip(active, System.currentTimeMillis()); prefs().edit().remove("active_trip").apply()
             toast("การบันทึกเส้นทางก่อนหน้าถูกระบบปิดไว้ — ปิดเส้นทางให้แล้ว")
         }
@@ -108,6 +111,15 @@ class MainActivity : Activity() {
         recBtn = btn("▶  เริ่มบันทึกเส้นทาง") { toggleRecord() }
         root.addView(recBtn, lp())
 
+        root.addView(label("พื้นที่ (Geofence)"))
+        watchBtn = btn("🛡  เริ่มเฝ้าพื้นที่") { toggleWatch() }
+        root.addView(watchBtn)
+        root.addView(btn("➕  สร้างพื้นที่ที่ตำแหน่งนี้") { needLocation { fenceHere() } }, lp())
+        fencesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(fencesBox, lp(4))
+        eventsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(eventsBox)
+
         root.addView(label("เว็บติดตาม"))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(btn("🌐 เปิดเว็บ") { webLink(false) }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = 6.dp })
@@ -138,14 +150,31 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val rec = TrackService.running
+        val rec = TrackService.recording
+        val watching = TrackService.running && !rec
+        watchBtn.text = if (watching) "■  หยุดเฝ้าพื้นที่" else "🛡  เริ่มเฝ้าพื้นที่"
+        watchBtn.background = rounded(if (watching) Color.parseColor("#7F1D1D") else Color.parseColor("#17302A"), 12, if (watching) Color.parseColor("#EF4444") else line)
         recBtn.text = if (rec) "■  หยุดบันทึกเส้นทาง" else "▶  เริ่มบันทึกเส้นทาง"
         recBtn.background = rounded(if (rec) Color.parseColor("#7F1D1D") else Color.parseColor("#17302A"), 12, if (rec) Color.parseColor("#EF4444") else line)
         val active = prefs().getString("active_trip", null)?.let { db.trip(it) }
-        val unsynced = db.tagsToSync().size + db.tripsToSync().size
+        val unsynced = db.tagsToSync().size + db.tripsToSync().size + db.fencesToSync().size + db.eventsToSync().size
         status.text = (if (rec && active != null) "🔴 กำลังบันทึก: ${active.name}\n${fmtDist(active.distance)} · ${active.points} จุด\n" else "⚪ ไม่ได้บันทึกเส้นทาง\n") +
+            (if (watching) "🛡 กำลังเฝ้าพื้นที่\n" else if (rec) "🛡 เฝ้าพื้นที่ไปพร้อมการบันทึก\n" else "") +
             (if (unsynced == 0) "☁ ซิงค์ครบแล้ว" else "☁ รอซิงค์ $unsynced รายการ") +
             (if (Geo.hasFix(this)) "" else "\n⚠ ยังไม่ได้อนุญาตตำแหน่ง")
+
+        fencesBox.removeAllViews()
+        val fences = db.fences()
+        if (fences.isEmpty()) fencesBox.addView(note("ยังไม่มีพื้นที่ — กด “สร้างพื้นที่ที่ตำแหน่งนี้”"))
+        for (f in fences) fencesBox.addView(item((if (f.active) "◎ " else "⏸ ") + f.name.ifBlank { "พื้นที่" } + (if (f.synced) "" else "  ⏳"),
+            "รัศมี ${fmtDist(f.radius)} · " + (if (f.onEnter && f.onExit) "แจ้งเข้า+ออก" else if (f.onEnter) "แจ้งเมื่อเข้า" else if (f.onExit) "แจ้งเมื่อออก" else "ไม่แจ้งเตือน") +
+                (when (f.inside) { 1 -> " · อยู่ในพื้นที่"; 0 -> " · อยู่นอกพื้นที่"; else -> "" })) { fenceMenu(f) }, lp(6))
+        eventsBox.removeAllViews()
+        val evs = db.fenceEvents(5)
+        if (evs.isNotEmpty()) {
+            eventsBox.addView(label("เข้า-ออกล่าสุด"))
+            for (e in evs) eventsBox.addView(note((if (e.kind == "enter") "➡ เข้า " else "⬅ ออก ") + e.name.ifBlank { "พื้นที่" } + " · " + fmtTime(e.t)))
+        }
 
         tagsBox.removeAllViews()
         val tags = db.tags(15)
@@ -224,7 +253,8 @@ class MainActivity : Activity() {
     }
 
     private fun toggleRecord() {
-        if (TrackService.running) { TrackService.stop(this); toast("กำลังหยุด…"); ui.postDelayed({ refresh() }, 800); return }
+        if (TrackService.recording) { TrackService.stop(this); toast("กำลังหยุด…"); ui.postDelayed({ refresh() }, 800); return }
+        if (TrackService.running) { toast("หยุดเฝ้าพื้นที่ก่อน แล้วค่อยเริ่มบันทึกเส้นทาง (ระหว่างบันทึกจะเฝ้าพื้นที่ให้อยู่แล้ว)"); return }
         needLocation {
             val name = EditText(this).apply { hint = "ชื่อเส้นทาง (เว้นว่างได้)"; inputType = InputType.TYPE_CLASS_TEXT }
             val box = LinearLayout(this).apply { setPadding(20.dp, 8.dp, 20.dp, 0); addView(name, LinearLayout.LayoutParams(-1, -2)) }
@@ -234,6 +264,69 @@ class MainActivity : Activity() {
                 .setPositiveButton("เริ่ม") { _, _ -> TrackService.start(this, name.text.toString().trim()); ui.postDelayed({ refresh() }, 800) }
                 .setNegativeButton("ยกเลิก", null).show()
         }
+    }
+
+    // ---------- geofences ----------
+    private fun toggleWatch() {
+        if (TrackService.running && !TrackService.recording) { TrackService.stop(this); toast("กำลังหยุด…"); ui.postDelayed({ refresh() }, 800); return }
+        if (TrackService.recording) { toast("กำลังบันทึกเส้นทางอยู่ — เฝ้าพื้นที่ให้ระหว่างบันทึกแล้ว"); return }
+        if (db.activeFences().isEmpty()) { toast("สร้างพื้นที่ก่อน"); return }
+        needLocation {
+            AlertDialog.Builder(this).setTitle("เริ่มเฝ้าพื้นที่")
+                .setMessage("จะเปิด GPS และมีแจ้งเตือนค้างไว้ระหว่างเฝ้า กด “หยุดเฝ้า” ได้ทุกเมื่อ ไม่เก็บเส้นทาง จะบันทึกเฉพาะเหตุการณ์เข้า-ออกพื้นที่")
+                .setPositiveButton("เริ่ม") { _, _ -> TrackService.watch(this); ui.postDelayed({ refresh() }, 800) }
+                .setNegativeButton("ยกเลิก", null).show()
+        }
+    }
+
+    private fun fenceHere() {
+        toast("กำลังหาตำแหน่ง…")
+        Geo.fix(this, 12_000) { loc ->
+            if (loc == null) { toast("หาตำแหน่งไม่ได้ ลองออกที่โล่งหรือเปิด GPS"); return@fix }
+            fenceDialog(null, loc.latitude, loc.longitude)
+        }
+    }
+
+    /** [old] = editing an existing fence (its centre stays at [lat], [lng]); null = new fence around the current position. */
+    private fun fenceDialog(old: Fence?, lat: Double, lng: Double) {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20.dp, 8.dp, 20.dp, 0) }
+        val name = EditText(this).apply { hint = "ชื่อพื้นที่ เช่น บ้าน, ที่ทำงาน"; inputType = InputType.TYPE_CLASS_TEXT; setText(old?.name ?: "") }
+        val radius = EditText(this).apply {
+            hint = "รัศมี (เมตร)"; inputType = InputType.TYPE_CLASS_NUMBER
+            setText((old?.radius ?: 200.0).toInt().toString())
+        }
+        val enter = android.widget.CheckBox(this).apply { text = "แจ้งเตือนเมื่อเข้า"; isChecked = old?.onEnter ?: true }
+        val exit = android.widget.CheckBox(this).apply { text = "แจ้งเตือนเมื่อออก"; isChecked = old?.onExit ?: true }
+        box.addView(TextView(this).apply { text = "ศูนย์กลาง %.6f, %.6f".format(lat, lng); setTextColor(Color.DKGRAY) })
+        box.addView(name); box.addView(radius); box.addView(enter); box.addView(exit)
+        box.addView(TextView(this).apply { text = "รัศมี ${FenceMonitor.MIN_RADIUS.toInt()}–${FenceMonitor.MAX_RADIUS.toInt()} ม. (GPS คลาดเคลื่อนได้ ไม่ควรเล็กเกินไป)"; setTextColor(Color.DKGRAY); textSize = 12f })
+        AlertDialog.Builder(this).setTitle(if (old == null) "สร้างพื้นที่" else "แก้ไขพื้นที่").setView(box)
+            .setPositiveButton("บันทึก") { _, _ ->
+                val r = radius.text.toString().toDoubleOrNull()?.coerceIn(FenceMonitor.MIN_RADIUS, FenceMonitor.MAX_RADIUS) ?: 200.0
+                db.saveFence(Fence(old?.id ?: newId(), name.text.toString().trim(), lat, lng, r, old?.color ?: "blue",
+                    enter.isChecked, exit.isChecked, old?.active ?: true, old?.inside ?: -1, false, false))
+                refresh(); toast("บันทึกพื้นที่แล้ว")
+                Thread { Sync.run(this); ui.post { refresh() } }.start()
+            }.setNegativeButton("ยกเลิก", null).show()
+    }
+
+    private fun fenceMenu(f: Fence) {
+        AlertDialog.Builder(this).setTitle(f.name.ifBlank { "พื้นที่" })
+            .setItems(arrayOf("แก้ไข", if (f.active) "ปิดการเฝ้าพื้นที่นี้" else "เปิดการเฝ้าพื้นที่นี้", "เปิดในแผนที่", "ลบพื้นที่")) { _, i ->
+                when (i) {
+                    0 -> fenceDialog(f, f.lat, f.lng)
+                    1 -> {
+                        db.saveFence(Fence(f.id, f.name, f.lat, f.lng, f.radius, f.color, f.onEnter, f.onExit, !f.active, f.inside, false, false))
+                        refresh(); Thread { Sync.run(this); ui.post { refresh() } }.start()
+                    }
+                    2 -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:${f.lat},${f.lng}?q=${f.lat},${f.lng}(${Uri.encode(f.name.ifBlank { "พื้นที่" })})")).also {
+                        if (it.resolveActivity(packageManager) == null) toast("ไม่พบแอปแผนที่")
+                    })
+                    3 -> AlertDialog.Builder(this).setMessage("ลบพื้นที่นี้และประวัติเข้า-ออก?").setPositiveButton("ลบ") { _, _ ->
+                        db.deleteFence(f.id); refresh(); Thread { Sync.run(this); ui.post { refresh() } }.start()
+                    }.setNegativeButton("ยกเลิก", null).show()
+                }
+            }.show()
     }
 
     private fun tagMenu(t: Tag) {
@@ -274,7 +367,7 @@ class MainActivity : Activity() {
                         }.setNegativeButton("ยกเลิก", null).show()
                 }
                 2 -> {
-                    if (t.ended == null && TrackService.running) { toast("หยุดบันทึกก่อนจึงจะลบได้"); return@setItems }
+                    if (t.ended == null && TrackService.recording) { toast("หยุดบันทึกก่อนจึงจะลบได้"); return@setItems }
                     AlertDialog.Builder(this).setMessage("ลบเส้นทางนี้?").setPositiveButton("ลบ") { _, _ ->
                         db.deleteTrip(t.id); refresh(); Thread { Sync.run(this); ui.post { refresh() } }.start()
                     }.setNegativeButton("ยกเลิก", null).show()

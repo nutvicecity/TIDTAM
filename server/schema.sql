@@ -152,3 +152,27 @@ CREATE TABLE IF NOT EXISTS gps_web_tokens (
   expires INTEGER NOT NULL,
   label TEXT
 );
+
+-- Geofences defined in the GPS app, and the enter / exit events it detected.
+CREATE TABLE IF NOT EXISTS gps_fences (
+  id TEXT PRIMARY KEY,
+  device TEXT,
+  name TEXT,
+  lat REAL NOT NULL, lng REAL NOT NULL, radius REAL NOT NULL,
+  color TEXT,
+  on_enter INTEGER NOT NULL DEFAULT 1,
+  on_exit INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  created INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS gps_fence_events (
+  id TEXT PRIMARY KEY,
+  fence TEXT NOT NULL,
+  name TEXT,
+  kind TEXT NOT NULL,
+  t INTEGER NOT NULL,
+  lat REAL, lng REAL,
+  device TEXT
+);
+CREATE INDEX IF NOT EXISTS gps_fence_events_t ON gps_fence_events(t);

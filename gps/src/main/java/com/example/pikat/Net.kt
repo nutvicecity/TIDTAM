@@ -46,6 +46,22 @@ object Sync {
             }
         }
 
+        for (f in db.fencesToSync()) {
+            if (f.del) {
+                if (Net.post("fence/delete", JSONObject().put("id", f.id)) != null) db.removeFence(f.id) else ok = false
+            } else {
+                val b = JSONObject().put("id", f.id).put("name", f.name).put("lat", f.lat).put("lng", f.lng).put("radius", f.radius).put("color", f.color)
+                    .put("on_enter", f.onEnter).put("on_exit", f.onExit).put("active", f.active).put("device", device)
+                if (Net.post("fence", b) != null) db.fenceSynced(f.id) else ok = false
+            }
+        }
+        // events only after their fence exists on the server; a fence that is still waiting is retried next time
+        if (ok) for (e in db.eventsToSync()) {
+            val b = JSONObject().put("id", e.id).put("fence", e.fence).put("name", e.name).put("kind", e.kind).put("t", e.t)
+                .put("lat", e.lat).put("lng", e.lng).put("device", device)
+            if (Net.post("fence/event", b) != null) db.eventSynced(e.id) else ok = false
+        }
+
         for (tr0 in db.tripsToSync()) {
             if (tr0.del) {
                 if (Net.post("trip/delete", JSONObject().put("id", tr0.id)) != null) db.removeTrip(tr0.id) else ok = false

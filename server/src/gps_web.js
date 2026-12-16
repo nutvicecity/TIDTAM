@@ -57,7 +57,7 @@ main{flex:1;display:flex;min-height:0}
 </style></head><body><div id="app">
 <header><h1>📍 พิกัดเด้อ</h1><button id="rf">รีเฟรช</button><button id="out">ออกจากระบบ</button></header>
 <div id="login" hidden><h2>ต้องเข้าสู่ระบบจากแอปในโทรศัพท์</h2><p style="color:var(--mut)">เปิดแอป “พิกัดเด้อ” แล้วกดปุ่ม <b>เปิดเว็บ</b> เพื่อรับลิงก์เข้าสู่ระบบ (ลิงก์ใช้ได้ 90 วัน และเพิกถอนได้จากแอป)</p></div>
-<main id="mn"><div id="side"><div id="tabs"><button data-t="live" class="on">สด</button><button data-t="trips">เส้นทาง</button><button data-t="tags">ปักหมุด</button></div>
+<main id="mn"><div id="side"><div id="tabs"><button data-t="live" class="on">สด</button><button data-t="trips">เส้นทาง</button><button data-t="tags">ปักหมุด</button><button data-t="fences">พื้นที่</button></div>
 <div id="list"></div><div id="info"></div></div><div id="map"></div></main></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -66,7 +66,7 @@ const $=s=>document.querySelector(s);
 let TOKEN=null;try{const m=/[#&]t=([A-Za-z0-9]+)/.exec(location.hash);if(m){localStorage.setItem("gpsw",m[1]);history.replaceState(null,"","/gps")}TOKEN=localStorage.getItem("gpsw")}catch(e){}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("/gps/sw.js").catch(()=>{});
 const COL={red:"#ef4444",orange:"#f97316",yellow:"#eab308",green:"#10b981",teal:"#14b8a6",blue:"#3b82f6",purple:"#a855f7",pink:"#ec4899",gray:"#9ca3af"};
-let tab="live",data={live:[],trips:[],tags:[]},sel=null,map,layer,timer;
+let tab="live",data={live:[],trips:[],tags:[],fences:[],events:[]},sel=null,map,layer,timer;
 async function api(p,b){const r=await fetch("/api/gps/"+p,{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+TOKEN},body:JSON.stringify(b||{})});
  if(r.status===401){try{localStorage.removeItem("gpsw")}catch(e){}TOKEN=null;gate();throw new Error("401")}return r.json()}
 function gate(){const ok=!!TOKEN;$("#login").hidden=ok;$("#mn").hidden=!ok;$("#rf").hidden=!ok;$("#out").hidden=!ok}
@@ -78,21 +78,25 @@ function initMap(){map=L.map("map").setView([13.75,100.5],6);L.tileLayer("https:
 function pin(c){return L.divIcon({className:"",html:'<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:'+c+';border:2px solid #fff;box-shadow:0 1px 4px #0008"></div>',iconSize:[18,18],iconAnchor:[9,18]})}
 function tagMarker(t){const m=L.marker([t.lat,t.lng],{icon:pin(COL[t.color]||COL.green)});const d=el("div");d.append(el("b",null,t.name||"หมุด"),el("br"),el("span",null,fmtT(t.t)));if(t.note){d.append(el("br"),el("span",null,t.note))}d.append(el("br"),el("span",null,t.lat.toFixed(6)+", "+t.lng.toFixed(6)));m.bindPopup(d);return m}
 async function load(){
- try{const [l,tr,tg]=await Promise.all([api("live"),api("trips",{limit:200}),api("tags",{limit:1000})]);data.now=l.now;data.live=l.trips||[];data.trips=tr.trips||[];data.tags=tg.tags||[]}catch(e){return}
+ try{const [l,tr,tg,fc,ev]=await Promise.all([api("live"),api("trips",{limit:200}),api("tags",{limit:1000}),api("fences"),api("fence/events",{limit:60})]);data.fences=fc.fences||[];data.events=ev.events||[];data.now=l.now;data.live=l.trips||[];data.trips=tr.trips||[];data.tags=tg.tags||[]}catch(e){return}
  render();if(sel&&sel.k==="live")drawLive()}
 function render(){
  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
  const L_=$("#list");L_.textContent="";
- const rows=tab==="live"?data.live:tab==="trips"?data.trips:data.tags;
- if(!rows.length)L_.append(el("div","empty",tab==="live"?"ตอนนี้ไม่มีเครื่องที่กำลังบันทึกเส้นทาง":tab==="trips"?"ยังไม่มีเส้นทาง":"ยังไม่มีหมุด"));
+ const rows=tab==="live"?data.live:tab==="trips"?data.trips:tab==="fences"?data.fences:data.tags;
+ if(!rows.length)L_.append(el("div","empty",tab==="live"?"ตอนนี้ไม่มีเครื่องที่กำลังบันทึกเส้นทาง":tab==="trips"?"ยังไม่มีเส้นทาง":tab==="fences"?"ยังไม่มีพื้นที่ — สร้างจากแอปในโทรศัพท์":"ยังไม่มีหมุด"));
  for(const r of rows){const d=el("div","it"+(sel&&sel.id===r.id?" on":""));const b=el("b");
-  if(tab!=="tags"){if(r.live&&!r.ended)b.append(el("span","live"));b.append(document.createTextNode(r.name||"เส้นทาง"));d.append(b,el("small",null,fmtT(r.started)+" · "+fmtD(r.distance||0)+" · "+(r.points||0)+" จุด"+(tab==="live"&&r.last_t?" · "+ago(r.last_t,data.now)+(r.last_batt!=null?" · 🔋"+r.last_batt+"%":""):"")))}
+  if(tab==="fences"){b.textContent=(r.active?"":"⏸ ")+(r.name||"พื้นที่");d.append(b,el("small",null,"รัศมี "+fmtD(r.radius)))}
+  else if(tab!=="tags"){if(r.live&&!r.ended)b.append(el("span","live"));b.append(document.createTextNode(r.name||"เส้นทาง"));d.append(b,el("small",null,fmtT(r.started)+" · "+fmtD(r.distance||0)+" · "+(r.points||0)+" จุด"+(tab==="live"&&r.last_t?" · "+ago(r.last_t,data.now)+(r.last_batt!=null?" · 🔋"+r.last_batt+"%":""):"")))}
   else{b.textContent=r.name||"หมุด";d.append(b,el("small",null,fmtT(r.t)))}
-  d.onclick=()=>choose(tab==="tags"?"tag":tab==="live"?"live":"trip",r);L_.append(d)}}
+  d.onclick=()=>choose(tab==="tags"?"tag":tab==="live"?"live":tab==="fences"?"fence":"trip",r);L_.append(d)}
+ if(tab==="fences"&&data.events.length){L_.append(el("div","empty","เหตุการณ์ล่าสุด"));for(const e of data.events){const d=el("div","it"),b=el("b",null,(e.kind==="enter"?"➡ เข้า ":"⬅ ออก ")+(e.name||"พื้นที่"));d.append(b,el("small",null,fmtT(e.t)+(e.device?" · "+e.device:"")));if(e.lat!=null)d.onclick=()=>map.setView([e.lat,e.lng],17);L_.append(d)}}}
 function info(html,btns){const i=$("#info");i.textContent="";i.style.display="block";i.append(...html);const row=el("div","row");for(const [t,f,c] of btns){const b=el("button",c,t);b.onclick=f;row.append(b)}i.append(row)}
 async function choose(k,r){sel={k,id:r.id,r};render();layer.clearLayers();
  if(k==="tag"){tagMarker(r).addTo(layer).openPopup();map.setView([r.lat,r.lng],Math.max(map.getZoom(),16));
   info([el("div",null,(r.name||"หมุด")+" — "+r.lat.toFixed(6)+", "+r.lng.toFixed(6))],[["เปิดแผนที่อื่น",()=>window.open("https://www.openstreetmap.org/?mlat="+r.lat+"&mlon="+r.lng+"#map=17/"+r.lat+"/"+r.lng,"_blank","noopener")],["ลบหมุด",async()=>{if(confirm("ลบหมุดนี้?")){await api("tag/delete",{id:r.id});sel=null;$("#info").style.display="none";load()}},"d"]]);return}
+ if(k==="fence"){const c=L.circle([r.lat,r.lng],{radius:r.radius,color:COL[r.color]||COL.blue,weight:3,fillOpacity:.15}).addTo(layer);map.fitBounds(c.getBounds(),{padding:[30,30],maxZoom:17});
+  info([el("div",null,(r.name||"พื้นที่")+" — รัศมี "+fmtD(r.radius))],[["ลบพื้นที่",async()=>{if(confirm("ลบพื้นที่นี้และประวัติเข้า-ออก?")){await api("fence/delete",{id:r.id});sel=null;layer.clearLayers();$("#info").style.display="none";load()}},"d"]]);return}
  await drawTrip(r.id);
  const btns=[["เปลี่ยนชื่อ",async()=>{const n=prompt("ชื่อเส้นทาง",r.name||"");if(n){await api("trip/rename",{id:r.id,name:n});load()}}],["ดาวน์โหลด GPX",()=>gpx(r)],["ลบ",async()=>{if(confirm("ลบเส้นทางนี้?")){await api("trip/delete",{id:r.id});sel=null;layer.clearLayers();$("#info").style.display="none";load()}},"d"]];
  info([el("div",null,(r.name||"เส้นทาง")+" — "+fmtD(r.distance||0)+" · "+(r.points||0)+" จุด")],btns)}

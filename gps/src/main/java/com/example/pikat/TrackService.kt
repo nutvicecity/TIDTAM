@@ -19,13 +19,15 @@ import androidx.core.app.ServiceCompat
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Records a trip, only after the user pressed "start" in the app. A notification with a Stop button stays visible the whole time;
- * the service never restarts by itself and nothing starts it at boot.
+ * Records a trip, or only watches the geofences ("watch" mode, no trip is stored), and only after the user pressed
+ * "start" in the app. A notification with a Stop button stays visible the whole time; the service never restarts by
+ * itself and nothing starts it at boot. Geofences are checked on every fix in both modes.
  */
 class TrackService : Service(), LocationListener {
 
     private lateinit var db: Db
     private var tripId = ""
+    private var watchOnly = false
     private var last: Location? = null
     private var dist = 0.0
     private var count = 0
@@ -38,21 +40,27 @@ class TrackService : Service(), LocationListener {
         if (intent?.action == ACTION_STOP) { finishTrip(); return START_NOT_STICKY }
         if (running) return START_NOT_STICKY
         db = Db.get(this)
+        watchOnly = intent?.getBooleanExtra("watch", false) == true
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CH, "กำลังบันทึกเส้นทาง", NotificationManager.IMPORTANCE_LOW))
 
-        tripId = newId()
-        val name = intent?.getStringExtra("name")?.ifBlank { null } ?: ("เส้นทาง " + fmtTime(System.currentTimeMillis()))
-        db.startTrip(tripId, name, System.currentTimeMillis())
-        getSharedPreferences("pikat", MODE_PRIVATE).edit().putString("active_trip", tripId).apply()
+        db.resetFenceState(); FenceMonitor.forget()
+        if (!watchOnly) {
+            tripId = newId()
+            val name = intent?.getStringExtra("name")?.ifBlank { null } ?: ("เส้นทาง " + fmtTime(System.currentTimeMillis()))
+            db.startTrip(tripId, name, System.currentTimeMillis())
+            getSharedPreferences("pikat", MODE_PRIVATE).edit().putString("active_trip", tripId).apply()
+        }
         try {
-            ServiceCompat.startForeground(this, ID, notification("เริ่มบันทึกแล้ว"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            ServiceCompat.startForeground(this, ID, notification(if (watchOnly) "กำลังเฝ้าพื้นที่" else "เริ่มบันทึกแล้ว"), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
         } catch (e: Exception) {
-            getSharedPreferences("pikat", MODE_PRIVATE).edit().remove("active_trip").apply()
-            db.deleteTrip(tripId)
+            if (!watchOnly) {
+                getSharedPreferences("pikat", MODE_PRIVATE).edit().remove("active_trip").apply()
+                db.deleteTrip(tripId)
+            }
             stopSelf(); return START_NOT_STICKY
         }
-        running = true
+        running = true; recording = !watchOnly
         if (!listen()) { finishTrip(); return START_NOT_STICKY }
         return START_NOT_STICKY
     }
@@ -60,13 +68,16 @@ class TrackService : Service(), LocationListener {
     @SuppressLint("MissingPermission")
     private fun listen(): Boolean = try {
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3f, this, Looper.getMainLooper())
+        if (watchOnly) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 10_000L, 10f, this, Looper.getMainLooper())
+        else lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3f, this, Looper.getMainLooper())
         true
     } catch (e: Exception) { false }
 
     override fun onLocationChanged(loc: Location) {
         if (!running) return
         if (loc.hasAccuracy() && loc.accuracy > 60f) return
+        if (FenceMonitor.check(this, loc)) syncSoon()
+        if (watchOnly) return
         val prev = last
         if (prev != null) {
             val d = prev.distanceTo(loc)
@@ -81,8 +92,12 @@ class TrackService : Service(), LocationListener {
         db.setProgress(tripId, dist, count)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(ID, notification("${fmtDist(dist)} · $count จุด"))
         val now = System.currentTimeMillis()
-        if (now - lastSync > 20_000 && syncing.compareAndSet(false, true)) {
-            lastSync = now
+        if (now - lastSync > 20_000) syncSoon()
+    }
+
+    private fun syncSoon() {
+        if (syncing.compareAndSet(false, true)) {
+            lastSync = System.currentTimeMillis()
             Thread { try { Sync.run(this) } finally { syncing.set(false) } }.start()
         }
     }
@@ -91,32 +106,36 @@ class TrackService : Service(), LocationListener {
         val stop = PendingIntent.getService(this, 1, Intent(this, TrackService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val b = if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else @Suppress("DEPRECATION") Notification.Builder(this)
-        return b.setContentTitle("📍 พิกัดเด้อ กำลังบันทึกตำแหน่ง")
+        return b.setContentTitle(if (watchOnly) "📍 พิกัดเด้อ กำลังเฝ้าพื้นที่" else "📍 พิกัดเด้อ กำลังบันทึกตำแหน่ง")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "หยุดบันทึก", stop).build())
+            .addAction(Notification.Action.Builder(null, if (watchOnly) "หยุดเฝ้า" else "หยุดบันทึก", stop).build())
             .build()
     }
 
     private fun finishTrip() {
         if (!running) { stopSelf(); return }
-        running = false
+        running = false; recording = false
         runCatching { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this) }
-        db.setProgress(tripId, dist, count)
-        db.endTrip(tripId, System.currentTimeMillis())
-        getSharedPreferences("pikat", MODE_PRIVATE).edit().remove("active_trip").apply()
+        if (!watchOnly) {
+            db.setProgress(tripId, dist, count)
+            db.endTrip(tripId, System.currentTimeMillis())
+            getSharedPreferences("pikat", MODE_PRIVATE).edit().remove("active_trip").apply()
+        }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         Thread { try { Sync.run(this) } finally { stopSelf() } }.start()
     }
 
     override fun onDestroy() {
         if (running) {   // system killed us: close the trip properly
-            running = false
+            running = false; recording = false
             runCatching { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(this) }
-            runCatching { db.endTrip(tripId, System.currentTimeMillis()) }
-            getSharedPreferences("pikat", MODE_PRIVATE).edit().remove("active_trip").apply()
+            if (!watchOnly) {
+                runCatching { db.endTrip(tripId, System.currentTimeMillis()) }
+                getSharedPreferences("pikat", MODE_PRIVATE).edit().remove("active_trip").apply()
+            }
         }
         super.onDestroy()
     }
@@ -129,10 +148,18 @@ class TrackService : Service(), LocationListener {
         const val ACTION_STOP = "com.example.pikat.STOP"
         private const val CH = "track"
         private const val ID = 7
+        /** The service is on (recording a trip or watching fences). */
         @Volatile var running = false
+        /** Specifically recording a trip. */
+        @Volatile var recording = false
 
         fun start(ctx: Context, name: String) {
             val i = Intent(ctx, TrackService::class.java).putExtra("name", name)
+            if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+        }
+
+        fun watch(ctx: Context) {
+            val i = Intent(ctx, TrackService::class.java).putExtra("watch", true)
             if (android.os.Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 

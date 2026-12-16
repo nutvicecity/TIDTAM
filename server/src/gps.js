@@ -12,6 +12,11 @@
 //   POST /api/gps/trip         { id }                           -> { trip, points: [{t, lat, lng, acc, alt, speed}] }
 //   POST /api/gps/trip/rename  { id, name }
 //   POST /api/gps/trip/delete  { id }
+//   POST /api/gps/fence       { id, name?, lat, lng, radius, color?, on_enter?, on_exit?, active?, device? }   (create / update)
+//   POST /api/gps/fences      {}                               -> { fences, now }
+//   POST /api/gps/fence/delete { id }                          (also removes its events)
+//   POST /api/gps/fence/event { id, fence, kind: "enter"|"exit", t?, lat?, lng?, name?, device? }
+//   POST /api/gps/fence/events { limit?, fence? }              -> { events, now }
 //   POST /api/gps/live         {}                               -> { trips (recording now), now }
 //   POST /api/gps/purge        { days }                         delete data older than N days
 //   POST /api/gps/wipe         { confirm: "DELETE" }            delete everything
@@ -142,6 +147,43 @@ export async function gpsApi(req, env, path, h) {
       if (!id) return bad();
       await env.DB.batch([env.DB.prepare("DELETE FROM gps_points WHERE trip = ?").bind(id), env.DB.prepare("DELETE FROM gps_trips WHERE id = ?").bind(id)]);
       return h.json({ ok: true });
+    case "fence": {
+      const lat = num(b.lat, -90, 90), lng = num(b.lng, -180, 180), radius = num(b.radius, 20, 50000);
+      if (!ID_RE.test(id) || lat === null || lng === null || radius === null) return bad();
+      const color = COLORS.includes(b.color) ? b.color : "blue";
+      const flag = (v, d) => (v === undefined || v === null ? d : v ? 1 : 0);
+      await env.DB.prepare(
+        "INSERT INTO gps_fences (id, device, name, lat, lng, radius, color, on_enter, on_exit, active, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11) " +
+        "ON CONFLICT(id) DO UPDATE SET device = ?2, name = ?3, lat = ?4, lng = ?5, radius = ?6, color = ?7, on_enter = ?8, on_exit = ?9, active = ?10"
+      ).bind(id, clip(b.device, 40) || null, clip(b.name, 80), lat, lng, radius, color, flag(b.on_enter, 1), flag(b.on_exit, 1), flag(b.active, 1), t0).run();
+      return h.json({ ok: true });
+    }
+    case "fences": {
+      const { results } = await env.DB.prepare("SELECT id, device, name, lat, lng, radius, color, on_enter, on_exit, active FROM gps_fences ORDER BY created DESC LIMIT 200").all();
+      return h.json({ fences: results, now: t0 });
+    }
+    case "fence/delete":
+      if (!id) return bad();
+      await env.DB.batch([env.DB.prepare("DELETE FROM gps_fence_events WHERE fence = ?").bind(id), env.DB.prepare("DELETE FROM gps_fences WHERE id = ?").bind(id)]);
+      return h.json({ ok: true });
+    case "fence/event": {
+      const kind = b.kind === "enter" || b.kind === "exit" ? b.kind : null;
+      const fence = clip(b.fence, 64);
+      if (!ID_RE.test(id) || !ID_RE.test(fence) || !kind) return bad();
+      const t = num(b.t, 1e12, t0 + DAY) ?? t0;
+      await env.DB.prepare("INSERT OR IGNORE INTO gps_fence_events (id, fence, name, kind, t, lat, lng, device) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(id, fence, clip(b.name, 80), kind, t, num(b.lat, -90, 90), num(b.lng, -180, 180), clip(b.device, 40) || null).run();
+      return h.json({ ok: true });
+    }
+    case "fence/events": {
+      const limit = Math.min(Math.max(Number(b.limit) || 100, 1), 500);
+      const fence = clip(b.fence, 64);
+      const q = fence
+        ? env.DB.prepare("SELECT id, fence, name, kind, t, lat, lng, device FROM gps_fence_events WHERE fence = ?2 ORDER BY t DESC LIMIT ?1").bind(limit, fence)
+        : env.DB.prepare("SELECT id, fence, name, kind, t, lat, lng, device FROM gps_fence_events ORDER BY t DESC LIMIT ?1").bind(limit);
+      const { results } = await q.all();
+      return h.json({ events: results, now: t0 });
+    }
     case "live": {
       const { results } = await env.DB.prepare("SELECT * FROM gps_trips WHERE live = 1 AND ended IS NULL ORDER BY last_t DESC LIMIT 10").all();
       return h.json({ trips: results, now: t0 });
@@ -154,12 +196,13 @@ export async function gpsApi(req, env, path, h) {
         env.DB.prepare("DELETE FROM gps_points WHERE trip IN (SELECT id FROM gps_trips WHERE started < ?1 AND (ended IS NOT NULL OR started < ?1 - 2 * 86400000))").bind(cutoff),
         env.DB.prepare("DELETE FROM gps_trips WHERE started < ?1 AND (ended IS NOT NULL OR started < ?1 - 2 * 86400000)").bind(cutoff),
         env.DB.prepare("DELETE FROM gps_tags WHERE t < ?").bind(cutoff),
+        env.DB.prepare("DELETE FROM gps_fence_events WHERE t < ?").bind(cutoff),
       ]);
       return h.json({ ok: true });
     }
     case "wipe":
       if (b.confirm !== "DELETE") return bad("type DELETE to confirm");
-      await env.DB.batch([env.DB.prepare("DELETE FROM gps_points"), env.DB.prepare("DELETE FROM gps_trips"), env.DB.prepare("DELETE FROM gps_tags")]);
+      await env.DB.batch([env.DB.prepare("DELETE FROM gps_points"), env.DB.prepare("DELETE FROM gps_trips"), env.DB.prepare("DELETE FROM gps_tags"), env.DB.prepare("DELETE FROM gps_fence_events"), env.DB.prepare("DELETE FROM gps_fences")]);
       return h.json({ ok: true });
 
     case "webtoken": {
