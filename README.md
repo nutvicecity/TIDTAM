@@ -42,6 +42,20 @@ run and reuses them afterwards.
 - **barber** – stand-alone branded app (no invite/activation): logo under the player and a logo
   that slides across the video every 45 s of playback. Actions artifact `DownloadDer-BARBER`.
 
+## The two tracking-related apps (do not mix them up)
+
+| | **พิกัดเด้อ** (`gps/`) | **ตามหาเครื่อง** (`finder/`) |
+|---|---|---|
+| Purpose | The tracking app: pins, trips, geofences | Retired: only shows a notice and a shortcut to uninstall |
+| Package | `com.example.pikat` | `com.example.ddoefinder` |
+| Server | Yes: `/api/gps/*`, web page `/gps`, key `DDOE_GPS_KEY` | None: no network, no key, no permissions |
+| Update channel | `gps` (checked with the GPS key) | `finder` (admin only; the app has no updater) |
+| Download link | `/g/<token>` (`PikatDoe.apk`) | none (`Finder-Retired.apk`, owner only) |
+| Look | Dark green, emerald icon | Frost Glass, dark round icon |
+
+Both build from the same repo (`./gradlew :gps:assembleRelease`, `./gradlew :finder:assembleRelease`) and share only the
+signing key and the invite server's deployment; data, keys and update channels are separate.
+
 Local build: `./gradlew assembleAdminRelease` (debug-signed, no invite server keys).
 
 Only download content you own or have permission to download; doing so may be against YouTube's Terms of Service.

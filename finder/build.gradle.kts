@@ -13,11 +13,8 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("DDOE_VERSION_CODE") ?: "4").toInt()
         versionName = System.getenv("DDOE_VERSION_NAME") ?: "1.0"
-        buildConfigField("String", "SERVER_URL", "\"https://ddoe.nutvicecity.workers.dev\"")
-        buildConfigField("String", "ADMIN_KEY", "\"${System.getenv("DDOE_ADMIN_KEY") ?: ""}\"")
     }
 
-    buildFeatures { buildConfig = true }
 
     // Same stable signing key as the other apps (created by server/bootstrap.sh).
     val keystore = System.getenv("DDOE_KEYSTORE")

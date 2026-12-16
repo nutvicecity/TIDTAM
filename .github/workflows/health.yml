@@ -15,7 +15,7 @@ jobs:
         run: |
           B=https://ddoe.nutvicecity.workers.dev
           echo "== update channels (version the apps are offered) =="
-          for f in guest admin barber win personal finder fbdl; do
+          for f in guest admin barber personal finder fbdl gps; do
             printf '%-9s ' "$f"; curl -sS -m 20 "$B/api/update/$f" | jq -c '{versionName, versionCode, size}' 2>/dev/null || echo "no answer"
           done
           echo "== server alive (invite page for a made-up code: 410 = server + database answer) =="

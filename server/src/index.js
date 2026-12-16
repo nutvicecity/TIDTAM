@@ -484,7 +484,7 @@ async function barberDownload(env, ctx, token, flavor = "barber") {
   if (!c.barber_dl || !sameSecret(token, c.barber_dl)) return new Response("ลิงก์ใช้ไม่ได้", { status: 404 });
   const meta = await apkMeta(env, flavor);
   if (!meta) return new Response("ยังไม่มีไฟล์ติดตั้ง", { status: 503 });
-  return streamApk(env, ctx, flavor, meta, null, flavor === "personal" ? "DownloadDer-Personal.apk" : flavor === "finder" ? "DownloadDer-Finder.apk" : flavor === "fbdl" ? "DownloadDer-FB.apk" : flavor === "gps" ? "PikatDoe.apk" : "DownloadDer-Barber.apk");
+  return streamApk(env, ctx, flavor, meta, null, flavor === "personal" ? "DownloadDer-Personal.apk" : flavor === "finder" ? "Finder-Retired.apk" : flavor === "fbdl" ? "DownloadDer-FB.apk" : flavor === "gps" ? "PikatDoe.apk" : "DownloadDer-Barber.apk");
 }
 
 /** Streams the chunks back-to-back (piped streams don't count against CPU time). */

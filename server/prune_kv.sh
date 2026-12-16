@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 W="npx --yes wrangler@4"
 LIST="$($W kv key list --namespace-id "$DDOE_KV_ID" --prefix "apk:" --remote | node json_pick.js)"
-for F in admin barber win personal finder fbdl gps; do
+for F in admin barber personal finder fbdl gps; do
   CUR="$($W kv key get "apk:$F:meta" --namespace-id "$DDOE_KV_ID" --remote 2>/dev/null | node json_pick.js | node -e '
     try { process.stdout.write(JSON.parse(require("fs").readFileSync(0, "utf8")).ver || ""); } catch { }' || true)"
   [ -n "$CUR" ] || continue

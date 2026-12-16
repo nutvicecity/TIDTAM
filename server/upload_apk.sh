@@ -32,7 +32,7 @@ KEEP=""
 # Delete this flavor's older versions, plus legacy single-channel keys (apk:meta, apk:<sha>:<i>).
 $W kv key list --namespace-id "$DDOE_KV_ID" --prefix "apk:" --remote | node json_pick.js | node -e '
   const [flavor, cur, prev] = process.argv.slice(1);
-  const flavors = ["guest", "admin", "barber", "win", "personal", "finder", "fbdl", "gps"];
+  const flavors = ["guest", "admin", "barber", "personal", "finder", "fbdl", "gps"];
   for (const { name } of JSON.parse(require("fs").readFileSync(0, "utf8"))) {
     const p = name.split(":");
     if (!flavors.includes(p[1])) { console.log(name); continue; }           // legacy
