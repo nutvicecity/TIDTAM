@@ -59,7 +59,7 @@ object Gpx {
         val dir = File(ctx.cacheDir, "gpx").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val f = File(dir, "pikat-${trip.started / 1000}.gpx")
         f.bufferedWriter().use { w ->
-            w.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"Pikat Doe\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>${esc(trip.name)}</name><trkseg>\n")
+            w.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\" creator=\"Noad\" xmlns=\"http://www.topografix.com/GPX/1/1\"><trk><name>${esc(trip.name)}</name><trkseg>\n")
             for (p in pts) {
                 w.write("<trkpt lat=\"${p.lat}\" lon=\"${p.lng}\">")
                 if (p.alt != null) w.write("<ele>${p.alt}</ele>")

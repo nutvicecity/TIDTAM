@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS login_attempts (
 );
 CREATE INDEX IF NOT EXISTS login_attempts_k ON login_attempts(k, ts);
 
--- GPS tags + trips ("Pikat Doe"): points the owner tagged and routes recorded by the owner's own phones.
+-- GPS tags + trips ("Noad"): points the owner tagged and routes recorded by the owner's own phones.
 CREATE TABLE IF NOT EXISTS gps_tags (
   id TEXT PRIMARY KEY,
   device TEXT,

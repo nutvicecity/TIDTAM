@@ -1,11 +1,11 @@
-// พิกัดเด้อ — web app (PWA) served at /gps. Shows tags, recorded trips and phones recording right now.
+// Noad — web app (PWA) served at /gps. Shows tags, recorded trips and phones recording right now.
 import { GPS_ICON_192, GPS_ICON_512 } from "./gps_icons.js";
 
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const CSP = "default-src 'none'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://cdnjs.cloudflare.com; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 const MANIFEST = JSON.stringify({
-  name: "พิกัดเด้อ", short_name: "พิกัดเด้อ", start_url: "/gps", scope: "/gps", display: "standalone",
+  name: "Noad", short_name: "Noad", start_url: "/gps", scope: "/gps", display: "standalone",
   background_color: "#08120f", theme_color: "#08120f", lang: "th",
   icons: [{ src: "/gps/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/gps/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }],
 });
@@ -28,7 +28,7 @@ const PAGE = `<!doctype html>
 <html lang="th"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08120f"><meta name="robots" content="noindex,nofollow">
-<title>พิกัดเด้อ</title>
+<title>Noad</title>
 <link rel="manifest" href="/gps/manifest.webmanifest"><link rel="icon" href="/gps/icon-192.png"><link rel="apple-touch-icon" href="/gps/icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -55,8 +55,8 @@ main{flex:1;display:flex;min-height:0}
 #login{margin:auto;padding:24px;max-width:420px;text-align:center}
 @media(max-width:700px){main{flex-direction:column-reverse}#side{width:100%;max-width:none;height:42%;border-right:0;border-top:1px solid var(--line)}}
 </style></head><body><div id="app">
-<header><h1>📍 พิกัดเด้อ</h1><button id="rf">รีเฟรช</button><button id="out">ออกจากระบบ</button></header>
-<div id="login" hidden><h2>ต้องเข้าสู่ระบบจากแอปในโทรศัพท์</h2><p style="color:var(--mut)">เปิดแอป “พิกัดเด้อ” แล้วกดปุ่ม <b>เปิดเว็บ</b> เพื่อรับลิงก์เข้าสู่ระบบ (ลิงก์ใช้ได้ 90 วัน และเพิกถอนได้จากแอป)</p></div>
+<header><h1>📍 Noad</h1><button id="rf">รีเฟรช</button><button id="out">ออกจากระบบ</button></header>
+<div id="login" hidden><h2>ต้องเข้าสู่ระบบจากแอปในโทรศัพท์</h2><p style="color:var(--mut)">เปิดแอป “Noad” แล้วกดปุ่ม <b>เปิดเว็บ</b> เพื่อรับลิงก์เข้าสู่ระบบ (ลิงก์ใช้ได้ 90 วัน และเพิกถอนได้จากแอป)</p></div>
 <main id="mn"><div id="side"><div id="tabs"><button data-t="live" class="on">สด</button><button data-t="trips">เส้นทาง</button><button data-t="tags">ปักหมุด</button><button data-t="fences">พื้นที่</button></div>
 <div id="list"></div><div id="info"></div></div><div id="map"></div></main></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -109,7 +109,7 @@ async function drawTrip(id){const d=await api("trip",{id});pts=d.points||[];laye
  map.fitBounds(line.getBounds(),{padding:[30,30],maxZoom:17})}
 async function drawLive(){if(sel&&sel.k==="live"){const cur=data.live.find(t=>t.id===sel.id);if(cur){const keep=map.getBounds();await drawTrip(cur.id);map.fitBounds(keep)}}}
 function gpx(r){const esc=s=>String(s).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
- let x='<?xml version="1.0" encoding="UTF-8"?>\\n<gpx version="1.1" creator="พิกัดเด้อ" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'+esc(r.name||"trip")+'</name><trkseg>\\n';
+ let x='<?xml version="1.0" encoding="UTF-8"?>\\n<gpx version="1.1" creator="Noad" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'+esc(r.name||"trip")+'</name><trkseg>\\n';
  for(const p of pts)x+='<trkpt lat="'+p.lat+'" lon="'+p.lng+'">'+(p.alt!=null?'<ele>'+p.alt+'</ele>':'')+'<time>'+new Date(p.t).toISOString()+'</time></trkpt>\\n';
  x+='</trkseg></trk></gpx>';const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([x],{type:"application/gpx+xml"}));a.download=(r.name||"trip").replace(/[^\\wก-๙-]+/g,"_")+".gpx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});

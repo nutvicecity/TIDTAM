@@ -106,7 +106,7 @@ class TrackService : Service(), LocationListener {
         val stop = PendingIntent.getService(this, 1, Intent(this, TrackService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val open = PendingIntent.getActivity(this, 2, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val b = if (android.os.Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else @Suppress("DEPRECATION") Notification.Builder(this)
-        return b.setContentTitle(if (watchOnly) "📍 พิกัดเด้อ กำลังเฝ้าพื้นที่" else "📍 พิกัดเด้อ กำลังบันทึกตำแหน่ง")
+        return b.setContentTitle(if (watchOnly) "📍 Noad กำลังเฝ้าพื้นที่" else "📍 Noad กำลังบันทึกตำแหน่ง")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)

@@ -100,7 +100,7 @@ class MainActivity : Activity() {
 
     private fun build() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16.dp, 28.dp, 16.dp, 28.dp) }
-        root.addView(TextView(this).apply { text = "📍 พิกัดเด้อ"; textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        root.addView(TextView(this).apply { text = "📍 Noad"; textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
         root.addView(TextView(this).apply { text = "ปักหมุด · บันทึกเส้นทาง · ดูบนเว็บ"; setTextColor(mut) })
 
         status = TextView(this).apply {

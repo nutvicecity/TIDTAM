@@ -44,13 +44,13 @@ run and reuses them afterwards.
 
 ## The two tracking-related apps (do not mix them up)
 
-| | **พิกัดเด้อ** (`gps/`) | **ตามหาเครื่อง** (`finder/`) |
+| | **Noad** (`gps/`) | **ตามหาเครื่อง** (`finder/`) |
 |---|---|---|
 | Purpose | The tracking app: pins, trips, geofences | Retired: only shows a notice and a shortcut to uninstall |
 | Package | `com.example.pikat` | `com.example.ddoefinder` |
 | Server | Yes: `/api/gps/*`, web page `/gps`, key `DDOE_GPS_KEY` | None: no network, no key, no permissions |
 | Update channel | `gps` (checked with the GPS key) | `finder` (admin only; the app has no updater) |
-| Download link | `/g/<token>` (`PikatDoe.apk`) | none (`Finder-Retired.apk`, owner only) |
+| Download link | `/g/<token>` (`Noad.apk`) | none (`Finder-Retired.apk`, owner only) |
 | Look | Dark green, emerald icon | Frost Glass, dark round icon |
 
 Both build from the same repo (`./gradlew :gps:assembleRelease`, `./gradlew :finder:assembleRelease`) and share only the

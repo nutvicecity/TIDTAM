@@ -1,4 +1,4 @@
-// พิกัดเด้อ — GPS tags + trips API. Used by the Android app (header x-gps-key) and the web app
+// Noad — GPS tags + trips API. Used by the Android app (header x-gps-key) and the web app
 // (Authorization: Bearer <web token>). Only the owner's own devices send data here.
 //
 //   POST /api/gps/ping                          -> { ok, now }

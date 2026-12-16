@@ -37,6 +37,6 @@ jobs:
           retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
-          name: PikatDoe-GPS
+          name: Noad-GPS
           path: gps/build/outputs/apk/release/gps-release.apk
           retention-days: 3
