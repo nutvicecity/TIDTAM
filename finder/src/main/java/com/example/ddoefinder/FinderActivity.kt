@@ -6,7 +6,6 @@ import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
-import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
@@ -21,7 +20,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -57,10 +55,7 @@ class FinderActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(26.dp, 34.dp, 26.dp, 26.dp)
-            background = slab(glass, 30)
-            elevation = 10.dp.toFloat()
-            outlineProvider = roundedOutline(30)
-            clipToOutline = false
+            background = slab(glass, 30, shadow = 14)
         }
         card.addView(iconBubble(), LinearLayout.LayoutParams(84.dp, 84.dp))
         card.addView(TextView(this).apply {
@@ -96,32 +91,39 @@ class FinderActivity : Activity() {
 
     // ---------- Frost Glass pieces ----------
 
-    private fun roundedOutline(radiusDp: Int) = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) { outline.setRoundRect(0, 0, view.width, view.height, radiusDp.dp.toFloat()) }
-    }
-
     /** Translucent slab: fill + faint outer hairline + bright inner rim (the "thick glass edge"). */
-    private fun slab(fill: Int, radiusDp: Int, fillTop: Int = fill): Drawable {
+    private fun slab(fill: Int, radiusDp: Int, fillTop: Int = fill, shadow: Int = 0): Drawable {
         val r = radiusDp.dp.toFloat()
         val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(fillTop, fill)).apply {
             cornerRadius = r; setStroke(1.dp, rimLine)
         }
         val rim = GradientDrawable().apply { cornerRadius = r - 1.dp; setStroke((1.5f * resources.displayMetrics.density).toInt(), rimHi); setColor(Color.TRANSPARENT) }
         val lower = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(if (dark) 0x14000000 else 0x0F283246, Color.TRANSPARENT)).apply { cornerRadius = r }
-        return LayerDrawable(arrayOf(body, lower, rim)).apply { setLayerInset(2, 1.dp, 1.dp, 1.dp, 1.dp) }
+        // Soft drop shadow made of thin rings *outside* the glass (a real elevation shadow would show through the translucent fill).
+        val rings = (1..shadow / 2).map { i ->
+            GradientDrawable().apply {
+                cornerRadius = r + i * 2.dp; setColor(Color.TRANSPARENT)
+                val a = ((if (dark) 0x30 else 0x1A) * (1f - i / (shadow / 2 + 1f))).toInt()
+                setStroke(2.dp, (a shl 24) or (if (dark) 0x000000 else 0x1E2840))
+            }
+        }
+        val layers = rings.reversed() + listOf(body, lower, rim)
+        return LayerDrawable(layers.toTypedArray()).apply {
+            val n = rings.size
+            for (k in 0 until n) { val i = n - k; setLayerInset(k, -(i * 2).dp, -(i * 2 - shadow / 3).dp, -(i * 2).dp, -(i * 2 + shadow / 3).dp) }
+            setLayerInset(n + 2, 1.dp, 1.dp, 1.dp, 1.dp)
+        }
     }
 
     private fun iconBubble(): View {
         val v = View(this)
-        val outer = slab(frost, 42)
+        val outer = slab(frost, 42, shadow = 8)
         val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(3.dp, accent); setColor(Color.TRANSPARENT) }
         val dot = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(accent) }
         v.background = LayerDrawable(arrayOf(outer, ring, dot)).apply {
             setLayerInset(1, 24.dp, 24.dp, 24.dp, 24.dp)
             setLayerInset(2, 37.dp, 37.dp, 37.dp, 37.dp)
         }
-        v.elevation = 6.dp.toFloat()
-        v.outlineProvider = roundedOutline(42)
         v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         return v
     }
@@ -133,10 +135,8 @@ class FinderActivity : Activity() {
         setTextColor(if (primary) (if (dark) 0xFF0F1B33.toInt() else 0xFF0F2347.toInt()) else ink)
         background = if (primary) slab(
             if (dark) 0xB38AB0F0.toInt() else 0xB3749ADA.toInt(),
-            28, if (dark) 0xC7A9C6F7.toInt() else 0xC7A0BEEE.toInt()
-        ) else slab(frost, 28)
-        elevation = 6.dp.toFloat()
-        outlineProvider = roundedOutline(28)
+            28, if (dark) 0xC7A9C6F7.toInt() else 0xC7A0BEEE.toInt(), shadow = 8
+        ) else slab(frost, 28, shadow = 8)
         isClickable = true; isFocusable = true
         setPadding(20.dp, 0, 20.dp, 0)
         setOnClickListener { onClick() }
