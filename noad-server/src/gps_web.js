@@ -77,8 +77,10 @@ function ago(t,now){const s=Math.max(0,Math.round((now-t)/1000));return s<60?s+"
 function initMap(){map=L.map("map").setView([13.75,100.5],6);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);layer=L.layerGroup().addTo(map)}
 function pin(c){return L.divIcon({className:"",html:'<div style="width:18px;height:18px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:'+c+';border:2px solid #fff;box-shadow:0 1px 4px #0008"></div>',iconSize:[18,18],iconAnchor:[9,18]})}
 function tagMarker(t){const m=L.marker([t.lat,t.lng],{icon:pin(COL[t.color]||COL.green)});const d=el("div");d.append(el("b",null,t.name||"หมุด"),el("br"),el("span",null,fmtT(t.t)));if(t.note){d.append(el("br"),el("span",null,t.note))}d.append(el("br"),el("span",null,t.lat.toFixed(6)+", "+t.lng.toFixed(6)));m.bindPopup(d);return m}
+let firstLoad=true;
 async function load(){
- try{const [l,tr,tg,fc,ev,dv]=await Promise.all([api("live"),api("trips",{limit:200}),api("tags",{limit:1000}),api("fences"),api("fence/events",{limit:60}),api("devices")]);data.devices=dv.devices||[];data.fences=fc.fences||[];data.events=ev.events||[];data.now=l.now;data.live=l.trips||[];data.trips=tr.trips||[];data.tags=tg.tags||[]}catch(e){return}
+ const extra=firstLoad||tab==="fences"||tab==="devices";
+ try{const [l,tr,tg,ex]=await Promise.all([api("live"),api("trips",{limit:200}),api("tags",{limit:1000}),extra?Promise.all([api("fences"),api("fence/events",{limit:60}),api("devices")]):null]);if(ex){data.fences=ex[0].fences||[];data.events=ex[1].events||[];data.devices=ex[2].devices||[]}firstLoad=false;data.now=l.now;data.live=l.trips||[];data.trips=tr.trips||[];data.tags=tg.tags||[]}catch(e){return}
  render();if(sel&&sel.k==="live")drawLive()}
 function render(){
  document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
@@ -115,7 +117,7 @@ function gpx(r){const esc=s=>String(s).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&g
  let x='<?xml version="1.0" encoding="UTF-8"?>\\n<gpx version="1.1" creator="Noad" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'+esc(r.name||"trip")+'</name><trkseg>\\n';
  for(const p of pts)x+='<trkpt lat="'+p.lat+'" lon="'+p.lng+'">'+(p.alt!=null?'<ele>'+p.alt+'</ele>':'')+'<time>'+new Date(p.t).toISOString()+'</time></trkpt>\\n';
  x+='</trkseg></trk></gpx>';const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([x],{type:"application/gpx+xml"}));a.download=(r.name||"trip").replace(/[^\\wก-๙-]+/g,"_")+".gpx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();if(tab==="fences"||tab==="devices")load()});
 $("#rf").onclick=load;$("#out").onclick=()=>{try{localStorage.removeItem("gpsw")}catch(e){}TOKEN=null;clearInterval(timer);gate()};
-gate();if(TOKEN){initMap();load();timer=setInterval(()=>{if(!document.hidden)load()},10000)}
+gate();if(TOKEN){initMap();load();timer=setInterval(()=>{if(!document.hidden)load()},30000)}
 </script></body></html>`;
