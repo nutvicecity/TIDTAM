@@ -13,7 +13,8 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("DDOE_VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("DDOE_VERSION_NAME") ?: "1.0"
-        buildConfigField("String", "SERVER_URL", "\"https://ddoe.nutvicecity.workers.dev\"")
+        // The Noad server (noad-server/, Worker "noad"); CI exports its real URL as NOAD_SERVER_URL.
+        buildConfigField("String", "SERVER_URL", "\"${System.getenv("NOAD_SERVER_URL") ?: "https://noad.nutvicecity.workers.dev"}\"")
         // Lets this app (and only this app's data) talk to /api/gps/*; created by server/bootstrap.sh.
         buildConfigField("String", "GPS_KEY", "\"${System.getenv("DDOE_GPS_KEY") ?: ""}\"")
     }

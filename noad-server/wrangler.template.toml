@@ -1,0 +1,15 @@
+# Generated in CI by noad-server/bootstrap.sh (IDs filled in there).
+# A separate Worker, KV namespace and D1 database from the "ddoe" server (server/), in the same Cloudflare account.
+name = "noad"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "KV"
+id = "__KV_ID__"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "noad-db"
+database_id = "__D1_ID__"

@@ -14,7 +14,7 @@ on:
         default: false
       flavors:
         description: "Which builds to send when publishing (space separated)"
-        default: "guest admin barber personal finder fbdl gps"
+        default: "guest admin barber personal finder fbdl"
 
 permissions:
   contents: write
@@ -72,8 +72,8 @@ jobs:
           echo "DDOE_VERSION_CODE=$DDOE_VERSION_CODE" >> "$GITHUB_ENV"
           echo "DDOE_VERSION_NAME=$DDOE_VERSION_NAME" >> "$GITHUB_ENV"
           chmod +x gradlew
-          ./gradlew --no-daemon assembleAdminRelease assembleGuestRelease assembleBarberRelease assemblePersonalRelease :finder:assembleRelease :fbdl:assembleRelease :gps:assembleRelease
-          ls -la app/build/outputs/apk/*/release/ finder/build/outputs/apk/release/ fbdl/build/outputs/apk/release/ gps/build/outputs/apk/release/
+          ./gradlew --no-daemon assembleAdminRelease assembleGuestRelease assembleBarberRelease assemblePersonalRelease :finder:assembleRelease :fbdl:assembleRelease
+          ls -la app/build/outputs/apk/*/release/ finder/build/outputs/apk/release/ fbdl/build/outputs/apk/release/
 
       # All three go to the private store on the invite server: guest for invite links,
       # and each flavor's in-app update channel.
@@ -84,7 +84,6 @@ jobs:
           for f in ${{ inputs.flavors || 'guest admin barber personal finder fbdl' }}; do
             if [ "$f" = finder ]; then APK="$PWD/finder/build/outputs/apk/release/finder-release.apk"
             elif [ "$f" = fbdl ]; then APK="$PWD/fbdl/build/outputs/apk/release/fbdl-release.apk"
-            elif [ "$f" = gps ]; then APK="$PWD/gps/build/outputs/apk/release/gps-release.apk"
             else APK="$PWD/app/build/outputs/apk/$f/release/app-$f-release.apk"; fi
             bash server/upload_apk.sh "$f" "$APK" "${GITHUB_SHA::12}" "$DDOE_VERSION_CODE" "$DDOE_VERSION_NAME"
           done
