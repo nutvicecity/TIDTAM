@@ -6,6 +6,10 @@ name: Noad server + app
 #   publish = true : also stores the APK on the Noad server (private link + in-app updates)
 #   reuse_signing_key = true : FIRST RUN ONLY, copy the signing keystore of the "ddoe" server so installed Noad apps can be updated over
 on:
+  # TEMPORARY one-shot trigger: publish = true
+  push:
+    branches: ["claude/friendly-ritchie-mcc1oz"]
+    paths: ["noad-server/.run-once"]
   workflow_dispatch:
     inputs:
       publish:
@@ -63,7 +67,7 @@ jobs:
           ls -la gps/build/outputs/apk/release/
 
       - name: Store the APK on the Noad server
-        if: inputs.publish
+        if: github.event_name == 'push' || inputs.publish
         run: bash noad-server/upload_apk.sh "$PWD/gps/build/outputs/apk/release/gps-release.apk" "${GITHUB_SHA::12}" "$DDOE_VERSION_CODE" "$DDOE_VERSION_NAME"
 
       # Private test copy of the same build (needs GitHub login).
