@@ -6,7 +6,9 @@ fail() { echo "SMOKE FAIL: $*"; exit 1; }
 code() { curl -sS -m 30 -o /dev/null -w '%{http_code}' "$@"; }
 post() { curl -sS -m 30 -X POST -H 'content-type: application/json' -H "x-gps-key: $DDOE_GPS_KEY" -d "$2" "$BASE/api/gps/$1"; }
 
-[ "$(code "$BASE/")" = 200 ] || fail "health"
+# a brand-new workers.dev hostname can take a few minutes before DNS/TLS answer: retry for up to ~5 min
+ok=""; for i in $(seq 1 30); do if [ "$(code "$BASE/" 2>/dev/null || true)" = 200 ]; then ok=1; break; fi; sleep 10; done
+[ -n "$ok" ] || fail "health"
 [ "$(code "$BASE/gps")" = 200 ] || fail "web page"
 [ "$(code -X POST -H 'content-type: application/json' -d '{}' "$BASE/api/gps/ping")" = 401 ] || fail "ping without key must be 401"
 post ping '{}' | jq -e .ok >/dev/null || fail "ping with key"
