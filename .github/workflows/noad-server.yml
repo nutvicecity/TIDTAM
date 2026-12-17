@@ -6,6 +6,11 @@ name: Noad server + app
 #   publish = true : also stores the APK on the Noad server (private link + in-app updates)
 #   reuse_signing_key = true : FIRST RUN ONLY, copy the signing keystore of the "ddoe" server so installed Noad apps can be updated over
 on:
+  # TEMPORARY one-shot trigger (the workflow is not on the default branch, so "Run workflow" is not available yet):
+  # pushing this marker file runs it once with reuse_signing_key = true, publish = false.
+  push:
+    branches: ["claude/friendly-ritchie-mcc1oz"]
+    paths: ["noad-server/.run-once"]
   workflow_dispatch:
     inputs:
       publish:
@@ -46,7 +51,7 @@ jobs:
 
       - name: Set up Cloudflare (Noad server)
         env:
-          NOAD_REUSE_SIGNING_KEY: ${{ inputs.reuse_signing_key && '1' || '' }}
+          NOAD_REUSE_SIGNING_KEY: ${{ (github.event_name == 'push' || inputs.reuse_signing_key) && '1' || '' }}
         run: bash noad-server/bootstrap.sh
 
       - name: Smoke test the server
